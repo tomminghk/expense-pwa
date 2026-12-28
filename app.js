@@ -181,6 +181,8 @@ const state = {
   editingId: null,
   dayDate: todayStr(),
   month: todayStr().slice(0, 7),
+  allLimit: 100,
+  pendingMissing: [],
 };
 function todayStr() {
   const d = new Date();
@@ -294,7 +296,7 @@ async function saveEntry(ev) {
 /* ---------- 紀錄清單／按日／按月 ---------- */
 function recordHtml(e, showDate) {
   return `<li data-id="${e.id}">
-    ${showDate ? `<span class="r-date">${esc(e.date.slice(5))}</span>` : ''}
+    ${showDate ? `<span class="r-date">${esc(showDate === 'full' ? e.date : e.date.slice(5))}</span>` : ''}
     <span class="r-main">${esc(e.description || '（冇 description）')}
       <span class="r-cat">${esc(e.category)}</span>
       ${e.calculation ? `<span class="r-calc">${esc(e.calculation)}</span>` : ''}
@@ -306,7 +308,7 @@ function sortedEntries() {
   return [...state.entries].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
 }
 function renderHistory() {
-  const list = sortedEntries().slice(0, 40);
+  const list = sortedEntries().slice(0, 6);
   $('history-list').innerHTML = list.map(e => recordHtml(e, true)).join('');
   $('history-empty').hidden = list.length > 0;
   const today = todayStr();
@@ -358,6 +360,55 @@ function renderMonth() {
       <div class="cat-sub"><span>佔當月 ${share}%</span></div>
     </div>`;
   }).join('');
+}
+
+/* ---------- 全部紀錄 ---------- */
+function entryStats(entries) {
+  if (!entries.length) return null;
+  const dates = entries.map(e => e.date).sort();
+  return {
+    count: entries.length,
+    totalCents: entries.reduce((s, e) => s + e.amountCents, 0),
+    from: dates[0],
+    to: dates[dates.length - 1],
+  };
+}
+function renderAll() {
+  const stats = entryStats(state.entries);
+  const byYear = new Map();
+  for (const e of state.entries) {
+    const y = e.date.slice(0, 4);
+    const cur = byYear.get(y) || { count: 0, totalCents: 0 };
+    cur.count++; cur.totalCents += e.amountCents;
+    byYear.set(y, cur);
+  }
+  $('all-stats').innerHTML = stats ? `
+    <div class="muted">全部紀錄</div>
+    <div class="big">${stats.count} 筆・${formatMoney(stats.totalCents)}</div>
+    <div class="muted">${esc(stats.from)} 至 ${esc(stats.to)}</div>
+    ${[...byYear.entries()].sort().map(([y, v]) =>
+      `<div class="cat-sub"><span>${esc(y)} 年</span><span>${v.count} 筆・${formatMoney(v.totalCents)}</span></div>`).join('')}
+  ` : '<div class="muted">未有任何紀錄。</div>';
+
+  const sel = $('all-category');
+  const current = sel.value;
+  const cats = [...new Set([...state.categories, ...state.entries.map(e => e.category)])];
+  sel.innerHTML = '<option value="">全部 category</option>' +
+    cats.map(c => `<option value="${esc(c)}"${c === current ? ' selected' : ''}>${esc(c)}</option>`).join('');
+
+  const q = $('all-search').value.trim().toLowerCase();
+  const cat = sel.value;
+  const filtered = sortedEntries().filter(e =>
+    (!cat || e.category === cat) &&
+    (!q || (e.description || '').toLowerCase().includes(q) || e.category.toLowerCase().includes(q)));
+  const shown = filtered.slice(0, state.allLimit);
+  $('all-list').innerHTML = shown.map(e => recordHtml(e, 'full')).join('');
+  $('all-empty').hidden = filtered.length > 0;
+  $('all-more').hidden = filtered.length <= shown.length;
+  const fStats = entryStats(filtered);
+  $('all-count').textContent = filtered.length
+    ? `顯示 ${shown.length} / ${filtered.length} 筆，合共 ${formatMoney(fStats.totalCents)}。篤一筆可以改。`
+    : '';
 }
 
 /* ---------- 設定 ---------- */
@@ -462,10 +513,7 @@ function renderBackupStatus() {
   banner.hidden = !stale;
   if (stale) $('backup-banner-text').textContent = days == null ? '未做過 CSV 備份，匯出一次穩陣啲。' : `已經 ${days} 日冇匯出 CSV 備份。`;
 }
-async function importCsvFile(file) {
-  const text = await file.text();
-  const { entries, skipped } = csvToEntries(text);
-  const { fresh, duplicates } = dedupeImport(state.entries, entries);
+async function addEntries(fresh) {
   const now = Date.now();
   let addedCats = 0;
   for (const e of fresh) {
@@ -475,11 +523,42 @@ async function importCsvFile(file) {
   if (addedCats) await dbSetSetting('categories', state.categories);
   await reloadEntries();
   renderChips(); renderSettings();
-  $('settings-msg').textContent =
-    `匯入完成：新增 ${fresh.length} 筆` +
-    (duplicates ? `，跳過重覆 ${duplicates} 筆` : '') +
-    (skipped ? `，讀唔到 ${skipped} 行` : '') +
-    (addedCats ? `，新增 ${addedCats} 個 category` : '') + '。';
+  return addedCats;
+}
+function statsText(label, entries) {
+  const s = entryStats(entries);
+  return s ? `${label}：${s.count} 筆，合共 ${formatMoney(s.totalCents)}，${s.from} 至 ${s.to}` : `${label}：0 筆`;
+}
+async function importCsvFile(file) {
+  const text = await file.text();
+  const { entries, skipped } = csvToEntries(text);
+  const { fresh, duplicates } = dedupeImport(state.entries, entries);
+  const addedCats = await addEntries(fresh);
+  state.pendingMissing = [];
+  $('import-missing').hidden = true;
+  $('verify-report').innerHTML = `<div class="month-card">
+    <div><strong>匯入報告</strong>（${esc(file.name)}）</div>
+    <div class="muted">${esc(statsText('檔案入面', entries))}</div>
+    <div class="muted">新增 ${fresh.length} 筆，跳過重覆 ${duplicates} 筆${skipped ? `，讀唔到 ${skipped} 行` : ''}${addedCats ? `，新增 ${addedCats} 個 category` : ''}。</div>
+    <div class="muted">${esc(statsText('而家資料庫全部', state.entries))}</div>
+  </div>`;
+  $('settings-msg').textContent = '匯入完成，詳情睇上面報告。';
+}
+async function verifyCsvFile(file) {
+  const text = await file.text();
+  const { entries, skipped } = csvToEntries(text);
+  const { fresh, duplicates } = dedupeImport(state.entries, entries);
+  state.pendingMissing = fresh;
+  $('import-missing').hidden = fresh.length === 0;
+  if (fresh.length) $('import-missing').textContent = `匯入欠缺嘅 ${fresh.length} 筆`;
+  $('verify-report').innerHTML = `<div class="month-card">
+    <div><strong>驗證報告</strong>（${esc(file.name)}）</div>
+    <div class="muted">${esc(statsText('檔案入面', entries))}${skipped ? `，另有 ${skipped} 行讀唔到` : ''}</div>
+    <div class="muted">資料庫已經有 ${duplicates} 筆，欠缺 ${fresh.length} 筆。</div>
+    ${fresh.length ? `<div class="muted">${esc(statsText('欠缺嘅', fresh))}</div>` : '<div class="muted">檔案入面嘅紀錄已經全部喺資料庫入面。</div>'}
+    <div class="muted">${esc(statsText('而家資料庫全部', state.entries))}</div>
+  </div>`;
+  $('settings-msg').textContent = '驗證完成，冇改動任何資料。';
 }
 
 /* ---------- 畫面切換同事件 ---------- */
@@ -488,6 +567,7 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   if (name === 'day') renderDay();
   if (name === 'month') renderMonth();
+  if (name === 'all') renderAll();
   if (name === 'settings') renderSettings();
   if (name === 'entry') renderHistory();
 }
@@ -496,6 +576,7 @@ async function reloadEntries() {
   renderHistory();
   if ($('view-day').classList.contains('active')) renderDay();
   if ($('view-month').classList.contains('active')) renderMonth();
+  if ($('view-all').classList.contains('active')) renderAll();
   renderBackupStatus();
 }
 
@@ -562,6 +643,10 @@ async function init() {
   };
   $('history-list').addEventListener('click', onRecordClick);
   $('day-list').addEventListener('click', onRecordClick);
+  $('all-list').addEventListener('click', onRecordClick);
+  $('all-search').addEventListener('input', () => { state.allLimit = 100; renderAll(); });
+  $('all-category').addEventListener('change', () => { state.allLimit = 100; renderAll(); });
+  $('all-more').addEventListener('click', () => { state.allLimit += 200; renderAll(); });
 
   $('day-prev').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, -1); renderDay(); });
   $('day-next').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, 1); renderDay(); });
@@ -600,6 +685,22 @@ async function init() {
       try { await importCsvFile(file); }
       catch (err) { $('settings-msg').textContent = '匯入失敗：' + err.message; }
     }
+  });
+  $('verify-file').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) {
+      try { await verifyCsvFile(file); }
+      catch (err) { $('settings-msg').textContent = '驗證失敗：' + err.message; }
+    }
+  });
+  $('import-missing').addEventListener('click', async () => {
+    if (!state.pendingMissing.length) return;
+    const n = state.pendingMissing.length;
+    await addEntries(state.pendingMissing);
+    state.pendingMissing = [];
+    $('import-missing').hidden = true;
+    $('settings-msg').textContent = `已匯入欠缺嘅 ${n} 筆。`;
   });
   $('install-btn').addEventListener('click', async () => {
     if (!deferredInstall) return;

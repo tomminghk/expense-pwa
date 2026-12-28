@@ -1,7 +1,7 @@
 'use strict';
 /* 離線快取 app 本體。改版時將 VERSION 加一，舊快取會自動清走。
    用戶資料喺 IndexedDB，唔受快取更新影響。 */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'expense-pwa-' + VERSION;
 const ASSETS = [
   './',

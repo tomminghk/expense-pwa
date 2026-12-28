@@ -17,6 +17,7 @@
     <button class="tab active" data-view="entry" role="tab">入帳</button>
     <button class="tab" data-view="day" role="tab">按日</button>
     <button class="tab" data-view="month" role="tab">按月</button>
+    <button class="tab" data-view="all" role="tab">紀錄</button>
     <button class="tab" data-view="settings" role="tab">設定</button>
   </nav>
 </header>
@@ -107,6 +108,19 @@
     <div id="month-categories"></div>
   </section>
 
+  <!-- 全部紀錄 -->
+  <section id="view-all" class="view">
+    <div id="all-stats" class="month-card"></div>
+    <div class="filter-row">
+      <input id="all-search" type="search" placeholder="搜尋 description／category" aria-label="搜尋紀錄">
+      <select id="all-category" aria-label="按 category 篩選"></select>
+    </div>
+    <p id="all-count" class="muted"></p>
+    <ul id="all-list" class="record-list"></ul>
+    <p id="all-empty" class="empty">搵唔到符合嘅紀錄。</p>
+    <button id="all-more" type="button" class="btn" hidden>顯示更多</button>
+  </section>
+
   <!-- 設定 -->
   <section id="view-settings" class="view">
     <h2>每月目標</h2>
@@ -135,7 +149,12 @@
       <label class="btn file-btn">匯入 CSV
         <input id="import-file" type="file" accept=".csv,text/csv" hidden>
       </label>
+      <label class="btn file-btn">驗證 CSV（唔匯入，齋對數）
+        <input id="verify-file" type="file" accept=".csv,text/csv" hidden>
+      </label>
     </div>
+    <div id="verify-report"></div>
+    <button id="import-missing" type="button" class="btn primary" hidden>匯入欠缺嘅紀錄</button>
     <p id="backup-status" class="muted"></p>
     <p id="settings-msg" class="msg" role="status"></p>
 
