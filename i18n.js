@@ -2,7 +2,7 @@
 /* 語言切換：以廣東話原文做 key，翻譯其他語言。用戶自己嘅紀錄/category 唔會被翻譯。 */
 const I18N = {
   en: {
-    '記帳': 'Expenses', '入帳': 'Entry', '按日': 'Day', '按月': 'Month', '設定': 'Settings',
+    '記帳': 'Expenses', '入帳': 'Entry', '按日': 'Day', '按月': 'Month', '按年': 'Year', '‹ 按年': '‹ Year', '呢段時間呢個 category 冇支出。': 'No expenses in this category in this period.', '設定': 'Settings',
     '最近紀錄': 'Recent', '全部 ›': 'All ›', '未有紀錄，喺下面入第一筆啦。': 'No records yet. Add your first one below.',
     '刪除': 'Delete', '更新': 'Update', '‹ 入帳': '‹ Entry', '‹ 按月': '‹ Month',
     '呢日冇支出紀錄。': 'No expenses on this day.', '呢個月呢個 category 冇支出。': 'No expenses in this category this month.',
@@ -42,7 +42,7 @@ const I18N = {
     '已分享 CSV。': 'CSV shared.',
   },
   'zh-CN': {
-    '記帳': '记账', '入帳': '记账', '按日': '按日', '按月': '按月', '設定': '设置',
+    '記帳': '记账', '入帳': '记账', '按日': '按日', '按月': '按月', '按年': '按年', '‹ 按年': '‹ 按年', '呢段時間呢個 category 冇支出。': '这段时间这个 category 没有支出。', '設定': '设置',
     '最近紀錄': '最近记录', '全部 ›': '全部 ›', '未有紀錄，喺下面入第一筆啦。': '还没有记录，在下面记第一笔吧。',
     '刪除': '删除', '更新': '更新', '‹ 入帳': '‹ 记账', '‹ 按月': '‹ 按月',
     '呢日冇支出紀錄。': '这天没有支出记录。', '呢個月呢個 category 冇支出。': '这个月这个 category 没有支出。',

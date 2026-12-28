@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v10';
+const APP_VERSION = 'v11';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -219,6 +219,7 @@ const state = {
   editingId: null,
   dayDate: todayStr(),
   month: todayStr().slice(0, 7),
+  year: todayStr().slice(0, 4),
   allLimit: 100,
   pendingMissing: [],
   view: 'entry',
@@ -411,35 +412,40 @@ function progressHtml(spent, target) {
     <div class="cat-sub"><span>目標 ${formatMoney(target)}・已用 ${pct}%</span>
     <span>${remain >= 0 ? '剩 ' + formatMoney(remain) : '超咗 ' + formatMoney(-remain)}</span></div>`;
 }
-function renderMonth() {
-  $('month-input').value = state.month;
-  const inMonth = state.entries.filter(e => e.date.startsWith(state.month));
-  const total = inMonth.reduce((s, e) => s + e.amountCents, 0);
-  $('month-summary').innerHTML = `<div class="month-card">
-    <div class="muted">${esc(state.month)} 總支出</div>
+function renderPeriod(type) {
+  const period = type === 'year' ? state.year : state.month;
+  const mult = type === 'year' ? 12 : 1;
+  if (type === 'year') $('year-input').value = state.year; else $('month-input').value = state.month;
+  const inPeriod = state.entries.filter(e => e.date.startsWith(period));
+  const total = inPeriod.reduce((s, e) => s + e.amountCents, 0);
+  $(type + '-summary').innerHTML = `<div class="month-card">
+    <div class="muted">${esc(period)} 總支出</div>
     <div class="big">${formatMoney(total)}</div>
-    ${progressHtml(total, state.totalTargetCents)}
+    ${progressHtml(total, state.totalTargetCents ? state.totalTargetCents * mult : null)}
   </div>`;
-  const cats = [...new Set([...state.categories, ...inMonth.map(e => e.category)])];
-  $('month-categories').innerHTML = cats.map(c => {
-    const spent = inMonth.filter(e => e.category === c).reduce((s, e) => s + e.amountCents, 0);
+  const cats = [...new Set([...state.categories, ...inPeriod.map(e => e.category)])];
+  $(type + '-categories').innerHTML = cats.map(c => {
+    const spent = inPeriod.filter(e => e.category === c).reduce((s, e) => s + e.amountCents, 0);
     const share = total ? Math.round(spent / total * 100) : 0;
-    return `<div class="cat-row" data-month-cat="${esc(c)}" role="button" tabindex="0">
+    return `<div class="cat-row" data-period-cat="${esc(c)}" role="button" tabindex="0">
       <div class="cat-head"><span>${esc(c)} <span class="muted">›</span></span><span>${formatMoney(spent)}</span></div>
-      ${progressHtml(spent, state.targets[c])}
-      <div class="cat-sub"><span>佔當月 ${share}%</span></div>
+      ${progressHtml(spent, state.targets[c] ? state.targets[c] * mult : null)}
+      <div class="cat-sub"><span>佔${type === 'year' ? '全年' : '當月'} ${share}%</span></div>
     </div>`;
   }).join('');
 }
+function renderMonth() { renderPeriod('month'); }
+function renderYear() { renderPeriod('year'); }
 
 function renderCatMonth() {
   if (!state.catMonth) return;
-  const { month, category } = state.catMonth;
-  const list = sortedEntries().filter(e => e.date.startsWith(month) && e.category === category);
+  const { period, category, type } = state.catMonth;
+  const list = sortedEntries().filter(e => e.date.startsWith(period) && e.category === category);
   const total = list.reduce((s, e) => s + e.amountCents, 0);
-  $('catmonth-title').textContent = `${month}・${category}`;
+  $('catmonth-back').textContent = type === 'year' ? '‹ 按年' : '‹ 按月';
+  $('catmonth-title').textContent = `${period}・${category}`;
   $('catmonth-stats').innerHTML = `
-    <div class="muted">${esc(month)} ${esc(category)} 總支出</div>
+    <div class="muted">${esc(period)} ${esc(category)} 總支出</div>
     <div class="big">${formatMoney(total)}</div>
     <div class="muted">${list.length} 筆，篤一筆可以改。</div>`;
   $('catmonth-list').innerHTML = list.map(e => recordHtml(e, 'full')).join('');
@@ -678,6 +684,7 @@ function switchView(name, push = true) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   if (name === 'day') renderDay();
   if (name === 'month') renderMonth();
+  if (name === 'year') renderYear();
   if (name === 'catmonth') renderCatMonth();
   if (name === 'all') renderAll();
   if (name === 'settings') renderSettings();
@@ -692,6 +699,7 @@ async function reloadEntries() {
   renderHistory();
   if ($('view-day').classList.contains('active')) renderDay();
   if ($('view-month').classList.contains('active')) renderMonth();
+  if ($('view-year').classList.contains('active')) renderYear();
   if ($('view-catmonth').classList.contains('active')) renderCatMonth();
   if ($('view-all').classList.contains('active')) renderAll();
   renderBackupStatus();
@@ -781,13 +789,15 @@ async function init() {
   $('history-all-link').addEventListener('click', () => switchView('all'));
   $('all-back').addEventListener('click', () => goBack('entry'));
   $('catmonth-list').addEventListener('click', onRecordClick);
-  $('catmonth-back').addEventListener('click', () => goBack('month'));
-  $('month-categories').addEventListener('click', e => {
-    const row = e.target.closest('[data-month-cat]');
-    if (!row) return;
-    state.catMonth = { month: state.month, category: row.dataset.monthCat };
-    switchView('catmonth');
-  });
+  $('catmonth-back').addEventListener('click', () => goBack(state.catMonth && state.catMonth.type === 'year' ? 'year' : 'month'));
+  for (const type of ['month', 'year']) {
+    $(type + '-categories').addEventListener('click', e => {
+      const row = e.target.closest('[data-period-cat]');
+      if (!row) return;
+      state.catMonth = { type, period: type === 'year' ? state.year : state.month, category: row.dataset.periodCat };
+      switchView('catmonth');
+    });
+  }
 
   $('day-prev').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, -1); renderDay(); });
   $('day-next').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, 1); renderDay(); });
@@ -795,6 +805,9 @@ async function init() {
   $('month-prev').addEventListener('click', () => { state.month = shiftMonth(state.month, -1); renderMonth(); });
   $('month-next').addEventListener('click', () => { state.month = shiftMonth(state.month, 1); renderMonth(); });
   $('month-input').addEventListener('change', e => { if (e.target.value) { state.month = e.target.value; renderMonth(); } });
+  $('year-prev').addEventListener('click', () => { state.year = String(Number(state.year) - 1); renderYear(); });
+  $('year-next').addEventListener('click', () => { state.year = String(Number(state.year) + 1); renderYear(); });
+  $('year-input').addEventListener('change', e => { const y = e.target.value.trim(); if (/^\d{4}$/.test(y)) { state.year = y; renderYear(); } });
 
   $('targets-save').addEventListener('click', saveTargets);
   $('category-add').addEventListener('click', async () => {

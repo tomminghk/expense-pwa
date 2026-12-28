@@ -13,7 +13,7 @@
 setH();addEventListener('resize',setH);addEventListener('orientationchange',setH);
 if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
 </script>
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <header class="app-header">
@@ -22,6 +22,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <button class="tab active" data-view="entry" role="tab">入帳</button>
     <button class="tab" data-view="day" role="tab">按日</button>
     <button class="tab" data-view="month" role="tab">按月</button>
+    <button class="tab" data-view="year" role="tab">按年</button>
     <button class="tab" data-view="settings" role="tab">設定</button>
   </nav>
 </header>
@@ -118,7 +119,18 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <div id="month-categories"></div>
   </section>
 
-  <!-- 按月 category 明細 -->
+  <!-- 按年 -->
+  <section id="view-year" class="view">
+    <div class="pager">
+      <button id="year-prev" type="button" aria-label="上一年">‹</button>
+      <input id="year-input" type="number" inputmode="numeric" min="1900" max="2100" aria-label="年份" style="width:110px;text-align:center">
+      <button id="year-next" type="button" aria-label="下一年">›</button>
+    </div>
+    <div id="year-summary"></div>
+    <div id="year-categories"></div>
+  </section>
+
+  <!-- 按月／按年 category 明細 -->
   <section id="view-catmonth" class="view">
     <div class="history-head">
       <button id="catmonth-back" type="button" class="history-link">‹ 按月</button>
@@ -127,7 +139,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     </div>
     <div id="catmonth-stats" class="month-card"></div>
     <ul id="catmonth-list" class="record-list"></ul>
-    <p id="catmonth-empty" class="empty">呢個月呢個 category 冇支出。</p>
+    <p id="catmonth-empty" class="empty">呢段時間呢個 category 冇支出。</p>
   </section>
 
   <!-- 全部紀錄 -->
@@ -201,7 +213,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">v10</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v11</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -248,7 +260,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (ub) ub.addEventListener('click', forceRefresh);
 });
 </script>
-<script src="i18n.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="i18n.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
