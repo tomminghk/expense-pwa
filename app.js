@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v8';
+const APP_VERSION = 'v10';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -586,6 +586,26 @@ async function exportCsv(scope) {
   await dbSetSetting('lastExportAt', state.lastExportAt);
   renderBackupStatus();
 }
+async function shareCsv(scope) {
+  const month = todayStr().slice(0, 7);
+  const entries = scope === 'month' ? state.entries.filter(e => e.date.startsWith(month)) : state.entries;
+  const filename = scope === 'month' ? `expenses-${month}.csv` : `expenses-${todayStr()}.csv`;
+  const file = new File(['\uFEFF' + entriesToCsv(entries)], filename, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename });
+      state.lastExportAt = Date.now();
+      await dbSetSetting('lastExportAt', state.lastExportAt);
+      renderBackupStatus();
+      $('settings-msg').textContent = '已分享 CSV。';
+    } catch (err) {
+      if (err.name !== 'AbortError') $('settings-msg').textContent = '匯入失敗：' + err.message;
+    }
+  } else {
+    downloadCsv(filename, entries);
+    $('settings-msg').textContent = '呢個裝置唔支援直接分享，已改為下載 CSV。';
+  }
+}
 function renderBackupStatus() {
   const el = $('backup-status');
   const banner = $('backup-banner');
@@ -694,6 +714,9 @@ async function init() {
   state.targets = await dbGetSetting('targets', {});
   state.totalTargetCents = await dbGetSetting('totalTargetCents', null);
   state.lastExportAt = await dbGetSetting('lastExportAt', null);
+  const savedLang = await dbGetSetting('lang', 'zh-HK');
+  $('lang-select').value = savedLang;
+  setLang(savedLang);
   state.selectedCategory = state.categories.includes('Food') ? 'Food' : state.categories[0];
   await reloadEntries();
   resetEntryForm();
@@ -795,6 +818,12 @@ async function init() {
 
   $('export-all').addEventListener('click', () => exportCsv('all'));
   $('export-month').addEventListener('click', () => exportCsv('month'));
+  $('share-all').addEventListener('click', () => shareCsv('all'));
+  $('share-month').addEventListener('click', () => shareCsv('month'));
+  $('lang-select').addEventListener('change', async e => {
+    setLang(e.target.value);
+    await dbSetSetting('lang', e.target.value);
+  });
   $('backup-banner-btn').addEventListener('click', () => exportCsv('all'));
   $('import-file').addEventListener('change', async e => {
     const file = e.target.files[0];
