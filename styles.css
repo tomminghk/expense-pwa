@@ -53,7 +53,7 @@ button { cursor: pointer; }
   border: 1px solid var(--border); background: var(--surface-2);
   border-radius: 999px; padding: 7px 12px; min-height: 38px; white-space: nowrap;
 }
-@media (max-width: 560px) {
+@media (max-width: 430px) {
   .brand { display: none; }
   .tabs { margin-left: 0; flex: 1; }
   .tab { flex: 1; padding: 7px 4px; }
@@ -76,7 +76,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100
 .entry-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
 .history-panel { flex: 0 1 auto; min-height: 0; max-height: 24dvh; overflow: hidden; }
 .history-panel .record-list li { padding: 7px 6px; }
-.history-head { display: flex; justify-content: space-between; font-weight: 600; padding: 2px 2px 4px; }
+.history-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; padding: 2px 2px 4px; }
+.history-link { background: none; border: none; padding: 6px 2px; font-weight: 600; color: inherit; }
 .entry-panel {
   flex: 1; min-height: 0;
   background: var(--surface); border: 1px solid var(--border);

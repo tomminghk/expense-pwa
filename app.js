@@ -58,7 +58,9 @@ function entriesToCsv(entries) {
   return lines.join('\r\n') + '\r\n';
 }
 
-// CSV 解析（支援引號、欄內逗號／換行、BOM）
+// CSV 解析（支援引號、欄內逗號／換行、BOM）。
+// 容忍 Hello Expense 嗰種冇 escape 嘅引號（例如 description 入面嘅 65" TV）：
+// 引號只有喺欄位開頭先算開引號；引號後面唔係逗號／換行就當普通字元。
 function parseCsv(text) {
   const s = String(text).replace(/^\uFEFF/, '');
   const rows = [];
@@ -67,9 +69,12 @@ function parseCsv(text) {
     const c = s[i];
     if (inQuotes) {
       if (c === '"') {
-        if (s[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+        const next = s[i + 1];
+        if (next === '"') { field += '"'; i++; }
+        else if (next === ',' || next === '\n' || next === '\r' || next === undefined) inQuotes = false;
+        else field += '"';
       } else field += c;
-    } else if (c === '"') inQuotes = true;
+    } else if (c === '"' && field === '') inQuotes = true;
     else if (c === ',') { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++;
@@ -83,26 +88,57 @@ function parseCsv(text) {
   return rows;
 }
 
-// CSV → entries。冇 calculation 欄（舊格式）都得；欄名唔分大小寫。
+// Hello Expense 日期係 M/D/YYYY
+function normalizeDateUS(str) {
+  if (!str) return null;
+  const m = String(str).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  return normalizeDate(str);
+}
+const CURRENCY_RE = /^(\$|HK\$|US\$|HKD|USD|CNY|RMB|JPY|EUR|GBP|TWD|AUD|CAD|SGD)$/i;
+// Hello Expense 匯出格式（冇 header）：date(M/D/YYYY),category,amount,currency,description,tag,memo
+function isHelloExpenseRow(row) {
+  return row.length >= 5 &&
+    normalizeDateUS(row[0]) != null &&
+    amountToCents(row[2]) != null &&
+    CURRENCY_RE.test((row[3] || '').trim());
+}
+
+// CSV → entries。支援：我哋自己嘅格式（有／冇 calculation 欄）、Hello Expense 匯出格式。
 function csvToEntries(text) {
   const rows = parseCsv(text);
   if (!rows.length) return { entries: [], skipped: 0 };
   const header = rows[0].map(h => h.trim().toLowerCase());
   const idx = name => header.indexOf(name);
   const iDate = idx('date'), iCat = idx('category'), iDesc = idx('description'),
-        iAmt = idx('amount'), iCalc = idx('calculation');
+        iAmt = idx('amount'), iCalc = idx('calculation'), iCur = idx('currency');
   const hasHeader = iDate >= 0 && iAmt >= 0;
   const entries = [];
   let skipped = 0;
   for (let r = hasHeader ? 1 : 0; r < rows.length; r++) {
     const row = rows[r];
     const get = i => (i >= 0 && i < row.length ? row[i].trim() : '');
-    // 冇 header 時按固定次序 date,category,description,amount[,calculation]
-    const date = normalizeDate(hasHeader ? get(iDate) : get(0));
-    const category = (hasHeader ? get(iCat) : get(1)) || 'Others';
-    const description = hasHeader ? get(iDesc) : get(2);
-    const amountCents = amountToCents(hasHeader ? get(iAmt) : get(3));
-    const calculation = hasHeader ? get(iCalc) : get(4);
+    let date, category, description, amountCents, calculation = '';
+    if (!hasHeader && isHelloExpenseRow(row)) {
+      date = normalizeDateUS(get(0));
+      category = get(1) || 'Others';
+      amountCents = amountToCents(get(2));
+      description = [get(4), get(5), get(6)].filter(Boolean).join(' · ');
+    } else if (hasHeader) {
+      // 有 currency 欄嘅 header 格式當 Hello Expense，日期用 M/D/YYYY
+      date = iCur >= 0 ? normalizeDateUS(get(iDate)) : normalizeDate(get(iDate));
+      category = get(iCat) || 'Others';
+      description = get(iDesc);
+      amountCents = amountToCents(get(iAmt));
+      calculation = get(iCalc);
+    } else {
+      // 冇 header 時按固定次序 date,category,description,amount[,calculation]
+      date = normalizeDate(get(0));
+      category = get(1) || 'Others';
+      description = get(2);
+      amountCents = amountToCents(get(3));
+      calculation = get(4);
+    }
     if (!date || amountCents == null) { skipped++; continue; }
     entries.push({ date, category, description, amountCents, calculation: calculation || '' });
   }
@@ -129,7 +165,7 @@ function dedupeImport(existing, incoming) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { evalExpressionCents, centsToAmount, amountToCents, normalizeDate, entriesToCsv, parseCsv, csvToEntries, dedupeImport, DEFAULT_CATEGORIES };
+  module.exports = { evalExpressionCents, centsToAmount, amountToCents, normalizeDate, normalizeDateUS, entriesToCsv, parseCsv, csvToEntries, dedupeImport, DEFAULT_CATEGORIES };
 }
 
 /* ---------- IndexedDB ---------- */
@@ -647,6 +683,8 @@ async function init() {
   $('all-search').addEventListener('input', () => { state.allLimit = 100; renderAll(); });
   $('all-category').addEventListener('change', () => { state.allLimit = 100; renderAll(); });
   $('all-more').addEventListener('click', () => { state.allLimit += 200; renderAll(); });
+  $('history-all-link').addEventListener('click', () => switchView('all'));
+  $('all-back').addEventListener('click', () => switchView('entry'));
 
   $('day-prev').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, -1); renderDay(); });
   $('day-next').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, 1); renderDay(); });

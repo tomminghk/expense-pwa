@@ -17,7 +17,6 @@
     <button class="tab active" data-view="entry" role="tab">入帳</button>
     <button class="tab" data-view="day" role="tab">按日</button>
     <button class="tab" data-view="month" role="tab">按月</button>
-    <button class="tab" data-view="all" role="tab">紀錄</button>
     <button class="tab" data-view="settings" role="tab">設定</button>
   </nav>
 </header>
@@ -33,7 +32,7 @@
     <div class="entry-layout">
       <div class="history-panel">
         <div class="history-head">
-          <span>最近紀錄</span>
+          <button id="history-all-link" type="button" class="history-link">最近紀錄 <span class="muted">全部 ›</span></button>
           <span id="today-total" class="muted"></span>
         </div>
         <ul id="history-list" class="record-list"></ul>
@@ -110,6 +109,11 @@
 
   <!-- 全部紀錄 -->
   <section id="view-all" class="view">
+    <div class="history-head">
+      <button id="all-back" type="button" class="history-link">‹ 入帳</button>
+      <span>全部紀錄</span>
+      <span></span>
+    </div>
     <div id="all-stats" class="month-card"></div>
     <div class="filter-row">
       <input id="all-search" type="search" placeholder="搜尋 description／category" aria-label="搜尋紀錄">

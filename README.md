@@ -8,7 +8,8 @@ CSV 匯出係備份。
 - 預設 category：Education、Entertainment、Food、Give、Health、Others、Travel（可改）
 - 計數式保留（例如 30+45+60），退款用負數，唔記收入、冇定期支出
 - 按日睇支出；按月睇總支出同每個 category 對每月目標嘅進度
-- 「紀錄」頁睇晒全部歷史（總筆數／總額／日期範圍／逐年統計），可搜尋、按 category 篩選，篤一筆改舊紀錄
+- 篤入帳頁「最近紀錄」去全部歷史頁（總筆數／總額／日期範圍／逐年統計），可搜尋、按 category 篩選，篤一筆改舊紀錄
+- 匯入／驗證支援 Hello Expense 匯出嘅 CSV 格式（冇 header、M/D/YYYY 日期、金額後有貨幣欄）
 - 設定入面可以「驗證 CSV」：唔匯入，齋對數，話你知檔案有幾多筆、資料庫已有幾多、欠幾多，欠嘅可以一鍵補匯入
 - CSV 匯出／匯入，欄位固定：`date,category,description,amount,calculation`
   （calculation 最後一欄、可空；舊格式冇呢欄都匯入得到；重覆匯入同一檔案唔會變雙倍）
