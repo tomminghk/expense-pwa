@@ -34,7 +34,9 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
   font-size: clamp(15px, 4vw, 17px);
-  height: 100dvh;
+  height: 100vh;
+  height: 100svh;
+  height: var(--app-height, 100svh);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -82,7 +84,7 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100
 
 /* 入帳：history 上，入帳面板貼底近手指公 */
 .entry-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
-.history-panel { flex: 0 1 auto; min-height: 0; max-height: 20dvh; overflow: hidden; }
+.history-panel { flex: 0 1 auto; min-height: 0; max-height: 18svh; overflow: hidden; }
 @media (max-width: 759px) {
   .history-panel .record-list li:nth-child(n+4) { display: none; }
 }
@@ -222,3 +224,11 @@ h2:first-child { margin-top: 4px; }
 }
 .amount-display { align-items: center; gap: 10px; }
 #amount-expr { flex: 1; min-width: 0; }
+
+/* Save 掣永遠留喺畫面入面 */
+.entry-actions { flex: none; }
+.keypad button { padding: 0; }
+@media (max-height: 740px) {
+  .history-panel .record-list li:nth-child(n+3) { display: none; }
+  .banner { padding: 4px var(--pad); }
+}
