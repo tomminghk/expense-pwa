@@ -32,8 +32,10 @@ CSV 匯出係備份。
 3. Category 同目標要喺新手機重新設定一次（CSV 只包交易紀錄）
 
 ## 改版
-改完 `app.js`／`styles.css` 等檔案之後，將 `sw.js` 入面 `VERSION` 加一，
-重新上傳。用戶資料喺 IndexedDB，唔受影響。
+改完 `app.js`／`styles.css` 等檔案之後，將 `sw.js` 入面 `VERSION` 同
+`app.js` 入面 `APP_VERSION` 一齊加一，重新上傳。用戶資料喺 IndexedDB，唔受影響。
+App 設定頁會顯示目前版本，有「檢查更新」同「清除快取並重新載入」
+（只刪程式快取，保留紀錄），更新唔到嗰陣用，唔使刪 app。
 
 ## 檔案
 - `index.html`、`styles.css`、`app.js` — app 本體（冇用任何 framework／library，長遠唔怕依賴過期）

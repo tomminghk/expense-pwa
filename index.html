@@ -21,6 +21,11 @@
   </nav>
 </header>
 
+<div id="update-banner" class="banner" hidden>
+  <span>有新版本可以用。</span>
+  <button id="update-banner-btn" type="button">重新載入更新</button>
+</div>
+
 <div id="backup-banner" class="banner" hidden>
   <span id="backup-banner-text"></span>
   <button id="backup-banner-btn" type="button">匯出 CSV</button>
@@ -173,6 +178,15 @@
     <button id="import-missing" type="button" class="btn primary" hidden>匯入欠缺嘅紀錄</button>
     <p id="backup-status" class="muted"></p>
     <p id="settings-msg" class="msg" role="status"></p>
+
+    <h2>版本／更新</h2>
+    <p class="muted">目前版本：<strong id="app-version">—</strong></p>
+    <div class="btn-row">
+      <button id="check-update" type="button" class="btn">檢查更新</button>
+      <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
+    </div>
+    <p class="muted">清除快取只會刪 app 程式嘅快取，唔會刪你嘅紀錄、category 同目標。更新唔到嗰陣用呢個，唔使刪 app。</p>
+    <p id="update-msg" class="msg" role="status"></p>
 
     <h2>安裝</h2>
     <p class="muted" id="install-hint">用 Chrome 開呢頁，撳選單入面嘅「安裝應用程式」／「加至主畫面」，之後就可以離線用。</p>

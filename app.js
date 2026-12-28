@@ -3,6 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
+const APP_VERSION = 'v5';
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
 /* ---------- 純函數（可獨立測試） ---------- */
@@ -781,6 +782,9 @@ async function init() {
     $('import-missing').hidden = true;
     $('settings-msg').textContent = `已匯入欠缺嘅 ${n} 筆。`;
   });
+  $('check-update').addEventListener('click', checkForUpdate);
+  $('force-refresh').addEventListener('click', forceRefresh);
+  $('update-banner-btn').addEventListener('click', () => location.reload());
   $('install-btn').addEventListener('click', async () => {
     if (!deferredInstall) return;
     deferredInstall.prompt();
@@ -798,9 +802,71 @@ async function init() {
         : '瀏覽器未俾 persistent storage，記得定期匯出 CSV 備份。';
     } catch { /* 唔支援就算 */ }
   }
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* file:// 等環境冇 SW 都照用得 */ });
+  $('app-version').textContent = APP_VERSION;
+  setupServiceWorker();
+}
+
+let swRegistration = null;
+let reloadOnControllerChange = false;
+async function setupServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    // updateViaCache: 'none' 確保檢查更新嗰陣唔會俾 HTTP 快取呃到，以為冇新版
+    swRegistration = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const showUpdate = () => { $('update-banner').hidden = false; };
+    if (swRegistration.waiting && navigator.serviceWorker.controller) showUpdate();
+    swRegistration.addEventListener('updatefound', () => {
+      const worker = swRegistration.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+      });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadOnControllerChange) location.reload();
+      else showUpdate();
+    });
+    // 每次開 app 同返到前景都主動檢查一次
+    swRegistration.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && swRegistration) swRegistration.update().catch(() => {});
+    });
+  } catch { /* file:// 等環境冇 SW 都照用得 */ }
+}
+async function checkForUpdate() {
+  const msg = $('update-msg');
+  if (!swRegistration) { msg.textContent = '呢個環境冇 service worker，重新載入頁面就會係最新版。'; return; }
+  msg.textContent = '檢查緊…';
+  try {
+    await swRegistration.update();
+    if (swRegistration.waiting) {
+      reloadOnControllerChange = true;
+      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      msg.textContent = '有新版，更新緊…';
+    } else if (swRegistration.installing) {
+      msg.textContent = '新版下載緊，下載完會喺上面出提示。';
+    } else {
+      msg.textContent = `已經係最新版（${APP_VERSION}）。如果 GitHub 啱啱更新，等一兩分鐘再檢查。`;
+    }
+  } catch (err) {
+    msg.textContent = '檢查失敗（可能冇網絡）：' + err.message;
   }
+}
+async function forceRefresh() {
+  if (!confirm('清除 app 快取並重新載入？\n你嘅紀錄、category 同目標會保留，唔會刪。')) return;
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+  } catch { /* 清唔到都照 reload */ }
+  const url = new URL(location.href);
+  url.searchParams.set('refresh', Date.now().toString());
+  location.replace(url.toString());
 }
 
 if (typeof document !== 'undefined') {
