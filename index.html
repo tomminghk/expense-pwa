@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="app-header">
@@ -21,9 +21,10 @@
   </nav>
 </header>
 
-<div id="update-banner" class="banner" hidden>
+<div id="update-banner" class="banner update-banner" hidden>
   <span>有新版本可以用。</span>
   <button id="update-banner-btn" type="button">重新載入更新</button>
+  <button id="update-dismiss" type="button" aria-label="關閉提示">✕</button>
 </div>
 
 <div id="backup-banner" class="banner" hidden>
@@ -81,7 +82,8 @@
 
         <div class="entry-actions">
           <button id="entry-delete" type="button" class="btn danger" hidden>刪除</button>
-          <button id="entry-cancel" type="button" class="btn ghost" hidden>取消</button>
+          <button id="entry-cancel" type="button" class="btn ghost" hidden>返轉頭</button>
+          <button id="entry-new" type="button" class="btn">New</button>
           <button id="entry-save" type="submit" class="btn primary">Save</button>
         </div>
         <p id="entry-msg" class="msg" role="status"></p>
@@ -180,7 +182,7 @@
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">—</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v6</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -195,6 +197,38 @@
   </section>
 </main>
 
-<script src="app.js"></script>
+<script>
+/* 防新舊溝版：就算 app.js 俾舊快取綁住，更新提示同清除快取都照用到 */
+document.addEventListener('DOMContentLoaded', function () {
+  var dismiss = document.getElementById('update-dismiss');
+  if (dismiss) dismiss.addEventListener('click', function () {
+    document.getElementById('update-banner').hidden = true;
+  });
+  if (window.__expenseAppVersion) return; /* 新版 app.js 已接手 */
+  function forceRefresh() {
+    if (!confirm('清除 app 快取並重新載入？\n你嘅紀錄、category 同目標會保留，唔會刪。')) return;
+    var done = function () {
+      var url = new URL(location.href);
+      url.searchParams.set('refresh', Date.now().toString());
+      location.replace(url.toString());
+    };
+    var jobs = [];
+    if ('caches' in window) jobs.push(caches.keys().then(function (ks) {
+      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+    }));
+    if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+    }));
+    Promise.all(jobs).then(done, done);
+  }
+  var fr = document.getElementById('force-refresh');
+  if (fr) fr.addEventListener('click', forceRefresh);
+  var cu = document.getElementById('check-update');
+  if (cu) cu.addEventListener('click', forceRefresh);
+  var ub = document.getElementById('update-banner-btn');
+  if (ub) ub.addEventListener('click', forceRefresh);
+});
+</script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

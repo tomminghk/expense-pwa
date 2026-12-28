@@ -3,7 +3,8 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v5';
+const APP_VERSION = 'v6';
+if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
 /* ---------- 純函數（可獨立測試） ---------- */
@@ -223,6 +224,7 @@ const state = {
   view: 'entry',
   navDepth: 0,
   catMonth: null,
+  draft: null,
 };
 function todayStr() {
   const d = new Date();
@@ -295,7 +297,29 @@ function resetEntryForm() {
   $('entry-cancel').hidden = true;
   renderAmount();
 }
+// 開舊紀錄之前，先記低入緊嘅新紀錄草稿，返轉頭嗰陣還原
+function saveDraft() {
+  state.draft = {
+    date: $('entry-date').value || todayStr(),
+    description: $('entry-desc').value,
+    category: state.selectedCategory,
+    expression: state.expression,
+  };
+}
+function restoreDraft() {
+  const d = state.draft;
+  state.draft = null;
+  resetEntryForm();
+  if (d) {
+    $('entry-date').value = d.date;
+    $('entry-desc').value = d.description;
+    state.selectedCategory = d.category;
+    state.expression = d.expression;
+    renderChips(); renderAmount();
+  }
+}
 function loadEntryForEdit(e) {
+  if (state.editingId == null) saveDraft();
   state.editingId = e.id;
   state.selectedCategory = e.category;
   state.expression = e.calculation || centsToAmount(e.amountCents);
@@ -321,7 +345,11 @@ async function saveEntry(ev) {
   if (state.editingId != null) {
     const old = state.entries.find(e => e.id === state.editingId);
     await dbPutEntry({ ...old, date, category: state.selectedCategory, description, amountCents: cents, calculation, updatedAt: now });
+    await reloadEntries();
+    restoreDraft();
     msg.textContent = '已更新。';
+    goBack('entry');
+    return;
   } else {
     await dbPutEntry({ date, category: state.selectedCategory, description, amountCents: cents, calculation, createdAt: now, updatedAt: now });
     msg.textContent = `已入帳 ${formatMoney(cents)}。`;
@@ -617,6 +645,8 @@ async function verifyCsvFile(file) {
 
 /* ---------- 畫面切換同事件 ---------- */
 function switchView(name, push = true) {
+  // 離開入帳頁嗰陣如果開緊舊紀錄，還原返新紀錄草稿，唔好留低 edit 狀態
+  if (name !== 'entry' && state.view === 'entry' && state.editingId != null) restoreDraft();
   if (push && name !== state.view) {
     history.pushState({ view: name }, '');
     state.navDepth++;
@@ -679,14 +709,25 @@ async function init() {
     if (btn) pressKey(btn.dataset.key);
   });
   $('entry-form').addEventListener('submit', saveEntry);
-  $('entry-cancel').addEventListener('click', () => { resetEntryForm(); $('entry-msg').textContent = ''; });
+  $('entry-cancel').addEventListener('click', () => {
+    restoreDraft();
+    $('entry-msg').textContent = '';
+    goBack('entry');
+  });
+  $('entry-new').addEventListener('click', () => {
+    state.draft = null;
+    resetEntryForm();
+    $('entry-msg').textContent = '';
+    $('entry-desc').focus();
+  });
   $('entry-delete').addEventListener('click', async () => {
     if (state.editingId == null) return;
     if (!confirm('確定刪除呢筆紀錄？')) return;
     await dbDeleteEntry(state.editingId);
     await reloadEntries();
-    resetEntryForm();
+    restoreDraft();
     $('entry-msg').textContent = '已刪除。';
+    goBack('entry');
   });
 
   const desc = $('entry-desc');
