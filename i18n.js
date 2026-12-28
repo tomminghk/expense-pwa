@@ -4,7 +4,7 @@ const I18N = {
   en: {
     '記帳': 'Expenses', '入帳': 'Entry', '按日': 'Day', '按月': 'Month', '按年': 'Year', '‹ 按年': '‹ Year', '呢段時間呢個 category 冇支出。': 'No expenses in this category in this period.', '設定': 'Settings',
     '最近紀錄': 'Recent', '全部 ›': 'All ›', '未有紀錄，喺下面入第一筆啦。': 'No records yet. Add your first one below.',
-    '刪除': 'Delete', '更新': 'Update', '‹ 入帳': '‹ Entry', '‹ 按月': '‹ Month',
+    '刪除': 'Delete', '取消': 'Cancel', '更新': 'Update', '‹ 入帳': '‹ Entry', '‹ 按月': '‹ Month',
     '呢日冇支出紀錄。': 'No expenses on this day.', '呢個月呢個 category 冇支出。': 'No expenses in this category this month.',
     '全部紀錄': 'All records', '搵唔到符合嘅紀錄。': 'No matching records.', '顯示更多': 'Show more',
     '每月目標': 'Monthly targets', '總目標': 'Total target', '儲存目標': 'Save targets',
@@ -44,7 +44,7 @@ const I18N = {
   'zh-CN': {
     '記帳': '记账', '入帳': '记账', '按日': '按日', '按月': '按月', '按年': '按年', '‹ 按年': '‹ 按年', '呢段時間呢個 category 冇支出。': '这段时间这个 category 没有支出。', '設定': '设置',
     '最近紀錄': '最近记录', '全部 ›': '全部 ›', '未有紀錄，喺下面入第一筆啦。': '还没有记录，在下面记第一笔吧。',
-    '刪除': '删除', '更新': '更新', '‹ 入帳': '‹ 记账', '‹ 按月': '‹ 按月',
+    '刪除': '删除', '取消': '取消', '更新': '更新', '‹ 入帳': '‹ 记账', '‹ 按月': '‹ 按月',
     '呢日冇支出紀錄。': '这天没有支出记录。', '呢個月呢個 category 冇支出。': '这个月这个 category 没有支出。',
     '全部紀錄': '全部记录', '搵唔到符合嘅紀錄。': '找不到符合的记录。', '顯示更多': '显示更多',
     '每月目標': '每月目标', '總目標': '总目标', '儲存目標': '保存目标',
@@ -109,6 +109,22 @@ const I18N = {
 };
 const I18N_PATTERNS = {
   en: [
+    [/^剩 (.+)$/, 'Left $1'],
+    [/^超咗 (.+)$/, 'Over by $1'],
+    [/^各 category 目標加埋 (.+)；總目標 (.+)$/, 'Category targets add up to $1; total target $2'],
+    [/^「(.+)」有 (\d+) 筆紀錄，刪咗會將佢哋搬去 Others，確定？$/, '"$1" has $2 records. Deleting it moves them to Others. Continue?'],
+    [/^「(.+)」有 (\d+) 筆紀錄，唔可以直接刪。先改名或者將紀錄搬走。$/, '"$1" has $2 records and cannot be deleted directly. Rename it or move the records first.'],
+    [/^已刪除「(.+)」。$/, 'Deleted "$1".'],
+    [/^已改名做「(.+)」，舊紀錄一併更新。$/, 'Renamed to "$1"; old records updated too.'],
+    [/^已經有「(.+)」。$/, '"$1" already exists.'],
+    [/^已經有「(.+)」呢個 category。$/, 'Category "$1" already exists.'],
+    [/^啟動失敗：(.+)$/, 'Failed to start: $1'],
+    [/^檔案入面：(\d+) 筆，合共 (.+)，(.+) 至 (.+)$/, 'In file: $1 records, total $2, $3 to $4'],
+    [/^欠缺嘅：(\d+) 筆，合共 (.+)，(.+) 至 (.+)$/, 'Missing: $1 records, total $2, $3 to $4'],
+    [/^而家資料庫全部：(\d+) 筆，合共 (.+)，(.+) 至 (.+)$/, 'Database total: $1 records, total $2, $3 to $4'],
+    [/^檔案入面：0 筆$/, 'In file: 0 records'],
+    [/^欠缺嘅：0 筆$/, 'Missing: 0 records'],
+    [/^而家資料庫全部：0 筆$/, 'Database total: 0 records'],
     [/^今日 (.+)$/, 'Today $1'],
     [/^已入帳 (.+)。$/, 'Saved $1.'],
     [/^上次匯出 CSV 係 (\d+) 日前。$/, 'Last CSV export was $1 days ago.'],
@@ -132,6 +148,9 @@ const I18N_PATTERNS = {
     [/^資料庫已經有 (\d+) 筆，欠缺 (\d+) 筆。$/, '$1 records already in database, $2 missing.'],
   ],
   'zh-CN': [
+    [/^剩 (.+)$/, '剩 $1'],
+    [/^超咗 (.+)$/, '超出 $1'],
+    [/^各 category 目標加埋 (.+)；總目標 (.+)$/, '各 category 目标合计 $1；总目标 $2'],
     [/^今日 (.+)$/, '今天 $1'],
     [/^已入帳 (.+)。$/, '已记账 $1。'],
     [/^上次匯出 CSV 係 (\d+) 日前。$/, '上次导出 CSV 是 $1 天前。'],
@@ -205,6 +224,7 @@ function applyI18n(root) {
   } finally { applyingI18n = false; }
 }
 function setLang(lang) {
+  if (typeof document === 'undefined') { currentLang = lang; return; }
   currentLang = I18N[lang] || lang === 'zh-HK' ? lang : 'zh-HK';
   // 還原原文再翻譯，避免疊加
   document.querySelectorAll('body *').forEach(() => {});
