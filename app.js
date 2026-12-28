@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v6';
+const APP_VERSION = 'v7';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -294,7 +294,6 @@ function resetEntryForm() {
   $('entry-date').value = todayStr();
   $('entry-save').textContent = 'Save';
   $('entry-delete').hidden = true;
-  $('entry-cancel').hidden = true;
   renderAmount();
 }
 // 開舊紀錄之前，先記低入緊嘅新紀錄草稿，返轉頭嗰陣還原
@@ -320,6 +319,10 @@ function restoreDraft() {
 }
 function loadEntryForEdit(e) {
   if (state.editingId == null) saveDraft();
+  if (state.view === 'entry') {
+    history.pushState({ view: 'entry', editing: true }, '');
+    state.navDepth++;
+  }
   state.editingId = e.id;
   state.selectedCategory = e.category;
   state.expression = e.calculation || centsToAmount(e.amountCents);
@@ -327,7 +330,6 @@ function loadEntryForEdit(e) {
   $('entry-date').value = e.date;
   $('entry-save').textContent = '更新';
   $('entry-delete').hidden = false;
-  $('entry-cancel').hidden = false;
   renderChips(); renderAmount();
   switchView('entry');
 }
@@ -709,11 +711,6 @@ async function init() {
     if (btn) pressKey(btn.dataset.key);
   });
   $('entry-form').addEventListener('submit', saveEntry);
-  $('entry-cancel').addEventListener('click', () => {
-    restoreDraft();
-    $('entry-msg').textContent = '';
-    goBack('entry');
-  });
   $('entry-new').addEventListener('click', () => {
     state.draft = null;
     resetEntryForm();

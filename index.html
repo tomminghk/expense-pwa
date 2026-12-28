@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="app-header">
@@ -57,6 +57,7 @@
         <div id="category-chips" class="chips" role="group" aria-label="Category"></div>
 
         <div class="amount-display" aria-live="polite">
+          <button id="entry-new" type="button" class="new-btn">New</button>
           <span id="amount-expr" class="amount-expr"></span>
           <span id="amount-total" class="amount-total">$0.00</span>
         </div>
@@ -82,8 +83,6 @@
 
         <div class="entry-actions">
           <button id="entry-delete" type="button" class="btn danger" hidden>刪除</button>
-          <button id="entry-cancel" type="button" class="btn ghost" hidden>返轉頭</button>
-          <button id="entry-new" type="button" class="btn">New</button>
           <button id="entry-save" type="submit" class="btn primary">Save</button>
         </div>
         <p id="entry-msg" class="msg" role="status"></p>
@@ -182,7 +181,7 @@
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">v6</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v7</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -229,6 +228,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (ub) ub.addEventListener('click', forceRefresh);
 });
 </script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
