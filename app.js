@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v11';
+const APP_VERSION = 'v12';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -506,14 +506,14 @@ function renderSettings() {
   $('target-rows').innerHTML = state.categories.map(c => `
     <div class="setting-row">
       <label>${esc(c)}</label>
-      <input type="number" inputmode="decimal" min="0" step="any" data-target="${esc(c)}"
+      <input autocomplete="off" type="number" inputmode="decimal" min="0" step="any" data-target="${esc(c)}"
         value="${state.targets[c] ? centsToAmount(state.targets[c]) : ''}" placeholder="未設定">
     </div>`).join('');
   $('total-target').value = state.totalTargetCents ? centsToAmount(state.totalTargetCents) : '';
   updateTargetCompare();
   $('category-rows').innerHTML = state.categories.map(c => `
     <div class="setting-row">
-      <input type="text" data-cat-name="${esc(c)}" value="${esc(c)}" aria-label="Category 名">
+      <input autocomplete="off" type="text" data-cat-name="${esc(c)}" value="${esc(c)}" aria-label="Category 名">
       <button type="button" class="btn" data-cat-rename="${esc(c)}">改名</button>
       <button type="button" class="btn danger" data-cat-delete="${esc(c)}">刪除</button>
     </div>`).join('');
