@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>記帳</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">記帳</div>
+  <nav class="tabs" role="tablist" aria-label="主要頁面">
+    <button class="tab active" data-view="entry" role="tab">入帳</button>
+    <button class="tab" data-view="day" role="tab">按日</button>
+    <button class="tab" data-view="month" role="tab">按月</button>
+    <button class="tab" data-view="settings" role="tab">設定</button>
+  </nav>
+</header>
+
+<div id="backup-banner" class="banner" hidden>
+  <span id="backup-banner-text"></span>
+  <button id="backup-banner-btn" type="button">匯出 CSV</button>
+</div>
+
+<main>
+  <!-- 入帳 -->
+  <section id="view-entry" class="view active">
+    <div class="entry-layout">
+      <div class="history-panel">
+        <div class="history-head">
+          <span>最近紀錄</span>
+          <span id="today-total" class="muted"></span>
+        </div>
+        <ul id="history-list" class="record-list"></ul>
+        <p id="history-empty" class="empty">未有紀錄，喺下面入第一筆啦。</p>
+      </div>
+
+      <form id="entry-form" class="entry-panel" autocomplete="off">
+        <div class="entry-row">
+          <input id="entry-date" type="date" aria-label="日期">
+          <div class="desc-wrap">
+            <input id="entry-desc" type="text" placeholder="Description（例如 Parking）" aria-label="Description">
+            <ul id="desc-suggestions" class="suggestions" hidden></ul>
+          </div>
+        </div>
+
+        <div id="category-chips" class="chips" role="group" aria-label="Category"></div>
+
+        <div class="amount-display" aria-live="polite">
+          <span id="amount-expr" class="amount-expr"></span>
+          <span id="amount-total" class="amount-total">$0.00</span>
+        </div>
+
+        <div class="keypad" aria-label="數字鍵盤">
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <button type="button" data-key="+" class="op">+</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" data-key="-" class="op">−</button>
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" data-key="back" class="op" aria-label="刪除一位">⌫</button>
+          <button type="button" data-key="clear" class="op">C</button>
+          <button type="button" data-key="0">0</button>
+          <button type="button" data-key=".">.</button>
+          <button type="button" data-key="neg" class="op">±</button>
+        </div>
+
+        <div class="entry-actions">
+          <button id="entry-delete" type="button" class="btn danger" hidden>刪除</button>
+          <button id="entry-cancel" type="button" class="btn ghost" hidden>取消</button>
+          <button id="entry-save" type="submit" class="btn primary">Save</button>
+        </div>
+        <p id="entry-msg" class="msg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 按日 -->
+  <section id="view-day" class="view">
+    <div class="pager">
+      <button id="day-prev" type="button" aria-label="前一日">‹</button>
+      <input id="day-date" type="date" aria-label="日子">
+      <button id="day-next" type="button" aria-label="後一日">›</button>
+      <span id="day-total" class="pager-total"></span>
+    </div>
+    <ul id="day-list" class="record-list"></ul>
+    <p id="day-empty" class="empty">呢日冇支出紀錄。</p>
+  </section>
+
+  <!-- 按月 -->
+  <section id="view-month" class="view">
+    <div class="pager">
+      <button id="month-prev" type="button" aria-label="上個月">‹</button>
+      <input id="month-input" type="month" aria-label="月份">
+      <button id="month-next" type="button" aria-label="下個月">›</button>
+    </div>
+    <div id="month-summary"></div>
+    <div id="month-categories"></div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="view-settings" class="view">
+    <h2>每月目標</h2>
+    <div id="target-rows"></div>
+    <div class="setting-row">
+      <label for="total-target">總目標</label>
+      <input id="total-target" type="number" inputmode="decimal" min="0" step="any" placeholder="未設定">
+    </div>
+    <p id="target-compare" class="muted"></p>
+    <button id="targets-save" type="button" class="btn primary">儲存目標</button>
+
+    <h2>Category</h2>
+    <div id="category-rows"></div>
+    <div class="setting-row">
+      <input id="new-category" type="text" placeholder="新 category 名">
+      <button id="category-add" type="button" class="btn">新增</button>
+    </div>
+
+    <h2>備份／匯出入</h2>
+    <p class="muted">CSV 欄位：date, category, description, amount, calculation（數式喺最後，可以吉）。</p>
+    <div class="btn-row">
+      <button id="export-all" type="button" class="btn primary">匯出全部 CSV</button>
+      <button id="export-month" type="button" class="btn">匯出今個月</button>
+    </div>
+    <div class="btn-row">
+      <label class="btn file-btn">匯入 CSV
+        <input id="import-file" type="file" accept=".csv,text/csv" hidden>
+      </label>
+    </div>
+    <p id="backup-status" class="muted"></p>
+    <p id="settings-msg" class="msg" role="status"></p>
+
+    <h2>安裝</h2>
+    <p class="muted" id="install-hint">用 Chrome 開呢頁，撳選單入面嘅「安裝應用程式」／「加至主畫面」，之後就可以離線用。</p>
+    <button id="install-btn" type="button" class="btn" hidden>安裝到主畫面</button>
+    <p id="storage-status" class="muted"></p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
