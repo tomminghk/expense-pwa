@@ -74,16 +74,21 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100
 
 /* 入帳：history 上，入帳面板貼底近手指公 */
 .entry-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
-.history-panel { flex: 0 1 auto; min-height: 0; max-height: 24dvh; overflow: hidden; }
+.history-panel { flex: 0 1 auto; min-height: 0; max-height: 20dvh; overflow: hidden; }
+@media (max-width: 759px) {
+  .history-panel .record-list li:nth-child(n+4) { display: none; }
+}
 .history-panel .record-list li { padding: 7px 6px; }
 .history-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; padding: 2px 2px 4px; }
 .history-link { background: none; border: none; padding: 6px 2px; font-weight: 600; color: inherit; }
 .entry-panel {
-  flex: 1; min-height: 0;
+  flex: 1; min-height: 0; overflow: hidden;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 10px;
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 7px;
 }
+.entry-panel > * { flex: none; }
+.entry-panel > .keypad { flex: 1 1 auto; min-height: 0; }
 .entry-row { display: flex; gap: 8px; }
 .entry-row input[type="date"] { flex: 0 1 150px; min-width: 0; }
 .desc-wrap { position: relative; flex: 1; min-width: 0; }
@@ -106,10 +111,10 @@ input[type="text"], input[type="date"], input[type="month"], input[type="number"
 .suggestions li:active, .suggestions li:hover { background: var(--surface-2); }
 .suggestions .s-cat { color: var(--muted); font-size: .85rem; white-space: nowrap; }
 
-.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
 .chip {
   border: 1px solid var(--border); background: var(--surface-2);
-  border-radius: 999px; padding: 7px 4px; min-height: 38px; font-size: .95rem;
+  border-radius: 999px; padding: 7px 2px; min-height: 38px; font-size: .86rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chip.selected { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
@@ -121,7 +126,7 @@ input[type="text"], input[type="date"], input[type="month"], input[type="number"
 .amount-expr { color: var(--muted); overflow-x: auto; white-space: nowrap; font-size: 1.05rem; }
 .amount-total { font-size: clamp(1.4rem, 6vw, 1.9rem); font-weight: 700; white-space: nowrap; }
 
-.keypad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, minmax(40px, 1fr)); gap: 7px; }
+.keypad { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .keypad button {
   border: 1px solid var(--border); background: var(--surface-2);
   border-radius: 12px; min-height: 0;
@@ -170,6 +175,7 @@ input[type="text"], input[type="date"], input[type="month"], input[type="number"
 .bar { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
 .bar > div { height: 100%; background: var(--accent); border-radius: 999px; }
 .bar.over > div { background: var(--danger); }
+.cat-row { cursor: pointer; }
 .cat-row .cat-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
 .cat-row .cat-sub { color: var(--muted); font-size: .88rem; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 

@@ -219,6 +219,9 @@ const state = {
   month: todayStr().slice(0, 7),
   allLimit: 100,
   pendingMissing: [],
+  view: 'entry',
+  navDepth: 0,
+  catMonth: null,
 };
 function todayStr() {
   const d = new Date();
@@ -390,12 +393,26 @@ function renderMonth() {
   $('month-categories').innerHTML = cats.map(c => {
     const spent = inMonth.filter(e => e.category === c).reduce((s, e) => s + e.amountCents, 0);
     const share = total ? Math.round(spent / total * 100) : 0;
-    return `<div class="cat-row">
-      <div class="cat-head"><span>${esc(c)}</span><span>${formatMoney(spent)}</span></div>
+    return `<div class="cat-row" data-month-cat="${esc(c)}" role="button" tabindex="0">
+      <div class="cat-head"><span>${esc(c)} <span class="muted">›</span></span><span>${formatMoney(spent)}</span></div>
       ${progressHtml(spent, state.targets[c])}
       <div class="cat-sub"><span>佔當月 ${share}%</span></div>
     </div>`;
   }).join('');
+}
+
+function renderCatMonth() {
+  if (!state.catMonth) return;
+  const { month, category } = state.catMonth;
+  const list = sortedEntries().filter(e => e.date.startsWith(month) && e.category === category);
+  const total = list.reduce((s, e) => s + e.amountCents, 0);
+  $('catmonth-title').textContent = `${month}・${category}`;
+  $('catmonth-stats').innerHTML = `
+    <div class="muted">${esc(month)} ${esc(category)} 總支出</div>
+    <div class="big">${formatMoney(total)}</div>
+    <div class="muted">${list.length} 筆，篤一筆可以改。</div>`;
+  $('catmonth-list').innerHTML = list.map(e => recordHtml(e, 'full')).join('');
+  $('catmonth-empty').hidden = list.length > 0;
 }
 
 /* ---------- 全部紀錄 ---------- */
@@ -598,20 +615,31 @@ async function verifyCsvFile(file) {
 }
 
 /* ---------- 畫面切換同事件 ---------- */
-function switchView(name) {
+function switchView(name, push = true) {
+  if (push && name !== state.view) {
+    history.pushState({ view: name }, '');
+    state.navDepth++;
+  }
+  state.view = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   if (name === 'day') renderDay();
   if (name === 'month') renderMonth();
+  if (name === 'catmonth') renderCatMonth();
   if (name === 'all') renderAll();
   if (name === 'settings') renderSettings();
   if (name === 'entry') renderHistory();
+}
+function goBack(fallback = 'entry') {
+  if (state.navDepth > 0) history.back();
+  else switchView(fallback, false);
 }
 async function reloadEntries() {
   state.entries = await dbAllEntries();
   renderHistory();
   if ($('view-day').classList.contains('active')) renderDay();
   if ($('view-month').classList.contains('active')) renderMonth();
+  if ($('view-catmonth').classList.contains('active')) renderCatMonth();
   if ($('view-all').classList.contains('active')) renderAll();
   renderBackupStatus();
 }
@@ -624,6 +652,11 @@ if (typeof window !== 'undefined') window.addEventListener('beforeinstallprompt'
 });
 
 async function init() {
+  history.replaceState({ view: 'entry' }, '');
+  window.addEventListener('popstate', e => {
+    state.navDepth = Math.max(0, state.navDepth - 1);
+    switchView((e.state && e.state.view) || 'entry', false);
+  });
   state.categories = await dbGetSetting('categories', [...DEFAULT_CATEGORIES]);
   state.targets = await dbGetSetting('targets', {});
   state.totalTargetCents = await dbGetSetting('totalTargetCents', null);
@@ -684,7 +717,15 @@ async function init() {
   $('all-category').addEventListener('change', () => { state.allLimit = 100; renderAll(); });
   $('all-more').addEventListener('click', () => { state.allLimit += 200; renderAll(); });
   $('history-all-link').addEventListener('click', () => switchView('all'));
-  $('all-back').addEventListener('click', () => switchView('entry'));
+  $('all-back').addEventListener('click', () => goBack('entry'));
+  $('catmonth-list').addEventListener('click', onRecordClick);
+  $('catmonth-back').addEventListener('click', () => goBack('month'));
+  $('month-categories').addEventListener('click', e => {
+    const row = e.target.closest('[data-month-cat]');
+    if (!row) return;
+    state.catMonth = { month: state.month, category: row.dataset.monthCat };
+    switchView('catmonth');
+  });
 
   $('day-prev').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, -1); renderDay(); });
   $('day-next').addEventListener('click', () => { state.dayDate = shiftDate(state.dayDate, 1); renderDay(); });
