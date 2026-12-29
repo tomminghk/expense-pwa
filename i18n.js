@@ -224,7 +224,7 @@ I18N_PATTERNS['zh-TW'].push([/^辨認緊張單… (\d+)%$/, '辨識單據中… 
 
 Object.assign(I18N.en, {
   '收據／賬單信／卡月結單': 'Receipt / bill letter / card statement',
-  '影相／揀相（手機本地 OCR）': 'Photo (on-device OCR)',
+  '相簿（手機本地 OCR）': 'Photo (on-device OCR)', '相機影相（手機本地 OCR）': 'Camera (on-device OCR)', '相機': 'Camera',
   '或者用 Google Lens 認完文字，貼返入嚟解析：': 'Or paste text recognized by Google Lens:',
   '貼上 Lens／Drive 認到嘅文字': 'Paste text from Lens / Drive',
   '解析貼上嘅文字': 'Parse pasted text', '貼咗文字先啦。': 'Paste some text first.',
@@ -232,7 +232,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N['zh-CN'], {
   '收據／賬單信／卡月結單': '收据／账单信／卡月结单',
-  '影相／揀相（手機本地 OCR）': '拍照／选相（手机本地 OCR）',
+  '相簿（手機本地 OCR）': '相册（手机本地 OCR）', '相機影相（手機本地 OCR）': '相机拍照（手机本地 OCR）', '相機': '相机',
   '或者用 Google Lens 認完文字，貼返入嚟解析：': '或用 Google Lens 识别完文字，贴回来解析：',
   '貼上 Lens／Drive 認到嘅文字': '贴上 Lens／Drive 识别到的文字',
   '解析貼上嘅文字': '解析贴上的文字', '貼咗文字先啦。': '先贴上文字。',
@@ -240,7 +240,7 @@ Object.assign(I18N['zh-CN'], {
 });
 Object.assign(I18N['zh-TW'], {
   '收據／賬單信／卡月結單': '收據／帳單信／卡月結單',
-  '影相／揀相（手機本地 OCR）': '拍照／選相（手機本地 OCR）',
+  '相簿（手機本地 OCR）': '相簿（手機本地 OCR）', '相機影相（手機本地 OCR）': '相機拍照（手機本地 OCR）', '相機': '相機',
   '或者用 Google Lens 認完文字，貼返入嚟解析：': '或用 Google Lens 辨識完文字，貼回來解析：',
   '貼上 Lens／Drive 認到嘅文字': '貼上 Lens／Drive 辨識到的文字',
   '解析貼上嘅文字': '解析貼上的文字', '貼咗文字先啦。': '請先貼上文字。',

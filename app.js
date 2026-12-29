@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v18';
+const APP_VERSION = 'v19';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -1071,17 +1071,21 @@ async function init() {
   $('entry-scan').addEventListener('click', () => { $('scan-menu').hidden = false; });
   $('scan-menu-close').addEventListener('click', () => { $('scan-menu').hidden = true; });
   $('scan-photo').addEventListener('click', () => { $('scan-menu').hidden = true; $('scan-file').click(); });
+  $('scan-camera').addEventListener('click', () => { $('scan-menu').hidden = true; $('scan-camera-file').click(); });
+  $('entry-camera').addEventListener('click', () => { $('scan-camera-file').click(); });
   $('scan-paste-parse').addEventListener('click', () => {
     const text = $('scan-paste-text').value.trim();
     if (!text) { $('entry-msg').textContent = '貼咗文字先啦。'; return; }
     $('scan-menu').hidden = true;
     showOcrResult(text, '');
   });
-  $('scan-file').addEventListener('change', async e => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (file) await scanReceiptFile(file);
-  });
+  for (const id of ['scan-file', 'scan-camera-file']) {
+    $(id).addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (file) await scanReceiptFile(file);
+    });
+  }
   $('ocr-cancel').addEventListener('click', closeOcrDialog);
   $('ocr-apply').addEventListener('click', applyOcrResult);
   $('ocr-candidates').addEventListener('click', e => {
