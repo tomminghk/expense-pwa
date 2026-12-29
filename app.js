@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v24';
+const APP_VERSION = 'v25';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -30,7 +30,7 @@ function formatMoney(cents) {
 }
 function amountToCents(str) {
   if (str == null) return null;
-  const s = String(str).trim().replace(/^(HK\$|HKD|US\$|USD|¥|￥)/i, '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
+  const s = String(str).trim().replace(/^(HK\$|HKD|HK[S5]|US\$|USD|¥|￥)/i, '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   return Math.round(parseFloat(s) * 100);
 }
@@ -176,7 +176,8 @@ function normalizeOcrText(text) {
     .replace(/\u3000/g, ' ')
     .replace(/[：]/g, ':')
     .replace(/(\d)\s*,\s*(\d{3}\b)/g, '$1,$2')
-    .replace(/(\d)\s*\.\s*(\d{2}\b)/g, '$1.$2');
+    .replace(/(\d)\s*\.\s*(\d{2}\b)/g, '$1.$2')
+    .replace(/(\d),(\d{2})(?!\d)/g, '$1.$2'); // 小數點誤讀做逗號 653,16
 }
 const RECEIPT_STRONG_TOTAL = ['grand total', 'total amount', 'amount due', 'balance due', 'total payable', 'net total', 'nett total', '應付金額', '實付金額', '付款金額', '結帳金額', '消費總額', '總計', '合計', '總額', '合共', '應付', '實付', '應繳總額', '應繳金額', '應繳款項', '繳款總額', '本期結欠', '結欠總額', '本期應繳', 'total charges', 'statement balance', 'amount payable', 'total due', 'current balance due'];
 const RECEIPT_TOTAL_WORDS = ['total', '總數', '總金額'];
@@ -185,9 +186,9 @@ const RECEIPT_EXCLUDE_WORDS = ['subtotal', 'sub-total', 'sub total', '小計', '
 // 「最低還款／上期結欠／信用限額」呢類永遠唔係應繳總額，就算入面有
 // 「amount due」呢啲字（Minimum Amount Due）都要扣分，唔可以俾總額字眼蓋過。
 const RECEIPT_HARD_EXCLUDE_WORDS = ['最低還款', '最低繳款', '最低付款', 'minimum payment', 'minimum amount', 'minimum due', '上期結欠', 'previous balance', '信用限額', 'credit limit', '可用信用', 'available credit', '可用餘額'];
-function receiptLineScore(line, prevLine) {
+function receiptLineScore(line, prevLine, prev2Line) {
   const cur = line.toLowerCase();
-  const prev = (prevLine || '').toLowerCase();
+  const prev = ((prevLine || '') + ' ' + (prev2Line || '')).toLowerCase();
   const has = (words, s) => words.some(w => s.includes(w));
   // 本行有關鍵字就以本行為準；本行齋係金額（表格排版：標籤一行、金額下一行）
   // 先繼承上一行嘅標籤，避免「小計」上一行污染「總計」嗰行。
@@ -279,22 +280,23 @@ function parseReceiptDates(text) {
 function parseReceiptText(text) {
   const normalized = normalizeOcrText(text);
   const lines = normalized.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const amountRe = /(?:HK\$|HKD|\$|¥|￥)?\s*-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:HK\$|HKD|\$|¥|￥)?\s*-?\d+\.\d{2}\b|(?:HK\$|HKD|\$)\s*-?\d+\b/gi;
+  const amountRe = /(?:HK\$|HKD|HK[S5]|\$|¥|￥)?\s*-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:HK\$|HKD|HK[S5]|\$|¥|￥)?\s*-?\d+\.\d{2}\b|(?:HK\$|HKD|HK[S5]|\$)\s*-?\d+\b/gi;
   const byCents = new Map();
   lines.forEach((line, i) => {
     // 日期、時間、電話行入面嘅數字唔係金額
     if (/(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}:\d{2})/.test(line) && !RECEIPT_STRONG_TOTAL.some(w => line.toLowerCase().includes(w))) return;
-    const lineScore = receiptLineScore(line, i > 0 ? lines[i - 1] : '');
+    const lineScore = receiptLineScore(line, i > 0 ? lines[i - 1] : '', i > 1 ? lines[i - 2] : '');
     const addCandidate = (raw, bonus) => {
       const cents = amountToCents(raw);
       if (cents == null || cents <= 0 || cents > 100000000) return;
       let score = lineScore + bonus;
       score += Math.round((i / Math.max(1, lines.length)) * 10); // 總額通常喺張單下半部
       const prev = byCents.get(cents);
-      if (!prev || score > prev.score) byCents.set(cents, { cents, score, line });
+      if (!prev) byCents.set(cents, { cents, score, line, count: 1 });
+      else { prev.count++; if (score > prev.score) { prev.score = score; prev.line = line; } }
     };
     for (const m of line.matchAll(amountRe)) {
-      addCandidate(m[0], (/\.\d{2}/.test(m[0]) ? 5 : 0) + (/HK\$|HKD|\$/i.test(m[0]) ? 10 : 0));
+      addCandidate(m[0], (/\.\d{2}/.test(m[0]) ? 5 : 0) + (/HK\$|HKD|HK[S5]|\$/i.test(m[0]) ? 10 : 0));
     }
     // 茶餐廳／小店張單總額好多時係整數，冇 $ 又冇小數（「總計 50」「應付 1886元」）。
     // 只喺總額標籤行（或上一行係總額標籤）先認裸整數，免得認咗數量、年份做金額。
@@ -307,6 +309,7 @@ function parseReceiptText(text) {
       }
     }
   });
+  for (const c of byCents.values()) if (c.count > 1) c.score += Math.min(30, (c.count - 1) * 15); // 總額通常印兩次
   const candidates = [...byCents.values()].sort((a, b) => b.score - a.score || b.cents - a.cents).slice(0, 6);
   const best = candidates[0] || null;
   const docType = detectReceiptDocType(normalized);
