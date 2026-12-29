@@ -2,15 +2,15 @@
 /* 離線快取 app 本體。改版時將 VERSION 加一（app.js 嘅 APP_VERSION 同步），舊快取會自動清走。
    用戶資料喺 IndexedDB，唔受快取更新影響。
    策略：程式檔案 network-first（有網就拎最新，冇網先用快取），避免舊版綁住唔更新。 */
-const VERSION = 'v25';
+const VERSION = 'v26';
 const CACHE = 'expense-pwa-' + VERSION;
 const OCR_CACHE = 'expense-ocr-v1'; // OCR 檔案大，獨立快取，app 更新唔使重新下載
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=25',
-  './i18n.js?v=25',
-  './app.js?v=25',
+  './styles.css?v=26',
+  './i18n.js?v=26',
+  './app.js?v=26',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

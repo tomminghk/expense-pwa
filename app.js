@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v25';
+const APP_VERSION = 'v26';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -208,7 +208,7 @@ function parseReceiptDate(text) {
   const candidates = [];
   const push = (y, m, d, score) => {
     y = Number(y); m = Number(m); d = Number(d);
-    if (y < 2015 || y > 2035 || m < 1 || m > 12 || d < 1 || d > 31) return;
+    if (y < 2015 || y > new Date().getFullYear() + 1 || m < 1 || m > 12 || d < 1 || d > 31) return;
     const dt = new Date(Date.UTC(y, m - 1, d));
     if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return;
     candidates.push({ date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, score });
@@ -578,19 +578,35 @@ async function getOcrWorker() {
   }
   return ocrWorkerPromise;
 }
-async function prepareReceiptImage(file) {
+async function prepareReceiptImage(file, binary) {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    // 放大到長邊約 3200：Tesseract 認細字要夠解像度，縮細反而認唔到
+    const scale = Math.min(2.2, 3200 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    try { ctx.filter = 'grayscale(1) contrast(1.15)'; } catch { /* 舊瀏覽器冇 filter 就照原圖 */ }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    try { ctx.filter = 'grayscale(1) contrast(1.25)'; } catch { /* 舊瀏覽器冇 filter 就照原圖 */ }
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     if (bitmap.close) bitmap.close();
+    if (binary) {
+      // 第二輪：二值化，熱感紙淡字／背景雜訊嗰陣通常認得好啲
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = img.data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 16) sum += d[i];
+      const threshold = Math.min(200, Math.max(110, (sum / (d.length / 16)) * 0.82));
+      for (let i = 0; i < d.length; i += 4) {
+        const v = d[i] < threshold ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
     return await new Promise(resolve => canvas.toBlob(b => resolve(b || file), 'image/png'));
   } catch {
     return file;
@@ -666,8 +682,18 @@ async function scanReceiptFile(file) {
   btn.textContent = '辨認中…';
   msg.textContent = '載入緊 OCR（第一次會耐啲）…';
   try {
-    const [worker, image] = await Promise.all([getOcrWorker(), prepareReceiptImage(file)]);
-    const { data } = await worker.recognize(image);
+    const [worker, image] = await Promise.all([getOcrWorker(), prepareReceiptImage(file, false)]);
+    let { data } = await worker.recognize(image);
+    let parsed = parseReceiptText(data.text || '');
+    if (parsed.confidence !== 'high') {
+      // 第一輪唔肯定就用二值化圖再認一次，揀邊輪金額評分高啲
+      msg.textContent = '辨認緊張單…（第二輪）';
+      const image2 = await prepareReceiptImage(file, true);
+      const second = await worker.recognize(image2);
+      const parsed2 = parseReceiptText(second.data.text || '');
+      const score = p => (p.candidates[0] ? p.candidates[0].score : -999);
+      if (score(parsed2) > score(parsed)) data = second.data;
+    }
     showOcrResult(data.text || '', URL.createObjectURL(file));
     msg.textContent = '';
   } catch (err) {
