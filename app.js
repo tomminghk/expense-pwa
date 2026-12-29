@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v23';
+const APP_VERSION = 'v24';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -467,7 +467,7 @@ function resetEntryForm() {
   state.expression = '';
   $('entry-desc').value = '';
   $('entry-date').value = todayStr();
-  $('entry-save').textContent = 'Save';
+  $('entry-save').textContent = '儲存';
   $('entry-delete').hidden = true;
   $('entry-cancel').hidden = true;
   renderAmount();
@@ -660,7 +660,6 @@ async function scanReceiptFile(file) {
   const btn = $('entry-scan');
   const msg = $('entry-msg');
   btn.disabled = true;
-  const originalText = btn.textContent;
   btn.textContent = '辨認中…';
   msg.textContent = '載入緊 OCR（第一次會耐啲）…';
   try {
@@ -672,7 +671,7 @@ async function scanReceiptFile(file) {
     msg.textContent = '掃單失敗：' + err.message;
   } finally {
     btn.disabled = false;
-    btn.textContent = originalText;
+    btn.textContent = '掃單';
   }
 }
 function applyOcrResult() {
@@ -685,7 +684,7 @@ function applyOcrResult() {
   state.expression = centsToAmount(p.selectedCents);
   renderChips(); renderAmount();
   closeOcrDialog();
-  $('entry-msg').textContent = '掃單結果已填入，請核對後 Save。';
+  $('entry-msg').textContent = '掃單結果已填入，請核對後儲存。';
 }
 
 /* ---------- 紀錄清單／按日／按月 ---------- */

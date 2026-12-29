@@ -13,7 +13,7 @@
 setH();addEventListener('resize',setH);addEventListener('orientationchange',setH);
 if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
 </script>
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 <header class="app-header">
@@ -55,7 +55,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
         <div class="entry-row">
           <input autocomplete="off" id="entry-date" type="date" aria-label="日期">
           <div class="desc-wrap">
-            <input autocomplete="off" id="entry-desc" name="expense-description" type="text" inputmode="text" enterkeyhint="done" autocapitalize="sentences" placeholder="Description（例如 Parking）" aria-label="Description">
+            <input autocomplete="off" id="entry-desc" name="expense-description" type="text" inputmode="text" enterkeyhint="done" autocapitalize="sentences" placeholder="描述（例如 Parking）" aria-label="Description">
             <ul id="desc-suggestions" class="suggestions" hidden></ul>
           </div>
           <button id="entry-scan" type="button" class="scan-btn">掃單</button>
@@ -66,7 +66,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
         <div id="category-chips" class="chips" role="group" aria-label="Category"></div>
 
         <div class="amount-display" aria-live="polite">
-          <button id="entry-new" type="button" class="new-btn">New</button>
+          <button id="entry-new" type="button" class="new-btn">新紀錄</button>
           <button id="entry-camera" type="button" class="new-btn">相機</button>
           <span id="amount-expr" class="amount-expr"></span>
           <span id="amount-total" class="amount-total">$0.00</span>
@@ -94,7 +94,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
         <div class="entry-actions">
           <button id="entry-delete" type="button" class="btn danger" hidden>刪除</button>
           <button id="entry-cancel" type="button" class="btn ghost" hidden>取消</button>
-          <button id="entry-save" type="submit" class="btn primary">Save</button>
+          <button id="entry-save" type="submit" class="btn primary">儲存</button>
         </div>
         <p id="entry-msg" class="msg" role="status"></p>
       </form>
@@ -177,7 +177,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="target-compare" class="muted"></p>
     <button id="targets-save" type="button" class="btn primary">儲存目標</button>
 
-    <h2>Category</h2>
+    <h2>類別</h2>
     <div id="category-rows"></div>
     <div class="setting-row">
       <input autocomplete="off" id="new-category" type="text" placeholder="新 category 名">
@@ -219,7 +219,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">v23</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v24</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -296,7 +296,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (ub) ub.addEventListener('click', forceRefresh);
 });
 </script>
-<script src="i18n.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="i18n.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

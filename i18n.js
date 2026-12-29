@@ -21,7 +21,7 @@ const I18N = {
     '用 Chrome 開呢頁，撳選單入面嘅「安裝應用程式」／「加至主畫面」，之後就可以離線用。': 'Open this page in Chrome and choose "Install app" / "Add to Home screen" from the menu. Then it works offline.',
     '有新版本可以用。': 'A new version is available.', '重新載入更新': 'Reload to update',
     '新增': 'Add', '改名': 'Rename', '語言': 'Language',
-    'Description（例如 Parking）': 'Description (e.g. Parking)',
+    '描述（例如 Parking）': 'Description (e.g. Parking)', '儲存': 'Save', '新紀錄': 'New', '類別': 'Category', '掃單結果已填入，請核對後儲存。': 'Scan result filled in. Please check, then Save.',
     '搜尋 description／category': 'Search description / category',
     '未設定': 'Not set', '新 category 名': 'New category name', '全部 category': 'All categories',
     '未有任何紀錄。': 'No records.', '檔案入面嘅紀錄已經全部喺資料庫入面。': 'All records in the file are already in the database.',
@@ -61,7 +61,7 @@ const I18N = {
     '用 Chrome 開呢頁，撳選單入面嘅「安裝應用程式」／「加至主畫面」，之後就可以離線用。': '用 Chrome 打开这页，点菜单里的「安装应用」／「添加到主屏幕」，之后就可以离线用。',
     '有新版本可以用。': '有新版本可用。', '重新載入更新': '重新加载更新',
     '新增': '新增', '改名': '改名', '語言': '语言',
-    'Description（例如 Parking）': 'Description（例如 Parking）',
+    '描述（例如 Parking）': '描述（例如 Parking）', '儲存': '保存', '新紀錄': '新记录', '類別': '类别',
     '搜尋 description／category': '搜索 description／category',
     '未設定': '未设置', '新 category 名': '新 category 名', '全部 category': '全部 category',
     '未有任何紀錄。': '没有任何记录。', '檔案入面嘅紀錄已經全部喺資料庫入面。': '文件里的记录已经全部在数据库里。',
@@ -116,7 +116,7 @@ Object.assign(I18N.en, {
   '好似已經有一筆相同日期、金額同 description，可能重覆。': 'A record with the same date, amount and description already exists. This may be a duplicate.',
   '（冇商戶名）': '(no merchant)', '（認唔到文字）': '(no text recognized)',
   '載入緊 OCR（第一次會耐啲）…': 'Loading OCR (first time takes longer)…',
-  '掃單結果已填入，請核對後 Save。': 'Scan result filled in. Please check, then Save.',
+  
 });
 Object.assign(I18N['zh-CN'], {
   '掃單': '扫单', '辨認中…': '识别中…', '掃單結果': '扫单结果', '相片只喺手機處理': '照片只在手机处理',
@@ -126,7 +126,7 @@ Object.assign(I18N['zh-CN'], {
   '好似已經有一筆相同日期、金額同 description，可能重覆。': '好像已有一笔相同日期、金额和 description，可能重复。',
   '（冇商戶名）': '（无商户名）', '（認唔到文字）': '（识别不到文字）',
   '載入緊 OCR（第一次會耐啲）…': '加载 OCR 中（第一次会久一点）…',
-  '掃單結果已填入，請核對後 Save。': '扫单结果已填入，请核对后 Save。',
+  '掃單結果已填入，請核對後儲存。': '扫单结果已填入，请核对后保存。',
 });
 Object.assign(I18N['zh-TW'], {
   '掃單結果': '掃描結果', '相片只喺手機處理': '照片只在手機處理',
@@ -136,7 +136,7 @@ Object.assign(I18N['zh-TW'], {
   '好似已經有一筆相同日期、金額同 description，可能重覆。': '好像已有一筆相同日期、金額和 description，可能重複。',
   '（冇商戶名）': '（無商戶名）', '（認唔到文字）': '（辨識不到文字）',
   '載入緊 OCR（第一次會耐啲）…': '載入 OCR 中（第一次會久一點）…',
-  '掃單結果已填入，請核對後 Save。': '掃描結果已填入，請核對後 Save。',
+  '掃單結果已填入，請核對後儲存。': '掃描結果已填入，請核對後儲存。', '儲存': '儲存', '新紀錄': '新紀錄', '類別': '類別', '描述（例如 Parking）': '描述（例如 Parking）',
 });
 
 const I18N_PATTERNS = {
@@ -302,8 +302,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   let timer = null;
   new MutationObserver(() => {
     if (applyingI18n || currentLang === 'zh-HK') return;
-    clearTimeout(timer);
-    timer = setTimeout(() => applyI18n(document.body), 30);
+    if (timer) return; // 節流唔好重置：進度訊息密密更新嗰陣 debounce 永遠唔會行
+    timer = setTimeout(() => { timer = null; applyI18n(document.body); }, 30);
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 }
 if (typeof module !== 'undefined') module.exports = { I18N, translateText, setLang };
