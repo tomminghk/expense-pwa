@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v20';
+const APP_VERSION = 'v21';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -1103,7 +1103,9 @@ async function init() {
   $('scan-paste-parse').addEventListener('click', () => {
     const text = $('scan-paste-text').value.trim();
     if (!text) { $('entry-msg').textContent = '貼咗文字先啦。'; return; }
-    $('scan-menu').hidden = true; overlayPushed = null; // 結果窗會 push 自己嗰格
+    $('scan-menu').hidden = true;
+    // 結果窗重用掃單選單嗰格 history，唔好留低一格撳 back 冇反應嘅空位
+    if (overlayPushed === 'scan-menu') { overlayPushed = 'ocr-dialog'; history.replaceState({ view: state.view, overlay: 'ocr-dialog' }, ''); }
     showOcrResult(text, '');
   });
   for (const id of ['scan-file', 'scan-camera-file']) {
