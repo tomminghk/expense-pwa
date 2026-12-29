@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v19';
+const APP_VERSION = 'v20';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -593,8 +593,28 @@ async function prepareReceiptImage(file) {
     return file;
   }
 }
+
+/* 彈窗接入 Android back：開窗 push 一格 history，back 先閂窗唔轉頁 */
+let overlayPushed = null; // 'scan-menu' | 'ocr-dialog'
+let suppressPop = false;
+function openOverlay(id) {
+  $(id).hidden = false;
+  if (overlayPushed !== id) {
+    history.pushState({ view: state.view, overlay: id }, '');
+    state.navDepth++;
+    overlayPushed = id;
+  }
+}
+function closeOverlay(id) {
+  $(id).hidden = true;
+  if (overlayPushed === id) {
+    overlayPushed = null;
+    suppressPop = true;
+    history.back();
+  }
+}
 function closeOcrDialog() {
-  $('ocr-dialog').hidden = true;
+  closeOverlay('ocr-dialog');
   if (ocrPending && ocrPending.previewUrl) URL.revokeObjectURL(ocrPending.previewUrl);
   ocrPending = null;
 }
@@ -621,7 +641,7 @@ function renderOcrDialog() {
     : '';
   $('ocr-raw').textContent = r.text || '（認唔到文字）';
   $('ocr-apply').disabled = r.amountCents == null;
-  $('ocr-dialog').hidden = false;
+  openOverlay('ocr-dialog');
 }
 
 function showOcrResult(text, previewUrl) {
@@ -1030,6 +1050,13 @@ async function init() {
   history.replaceState({ view: 'entry' }, '');
   window.addEventListener('popstate', e => {
     state.navDepth = Math.max(0, state.navDepth - 1);
+    if (suppressPop) { suppressPop = false; return; }
+    if (overlayPushed) {
+      const id = overlayPushed;
+      overlayPushed = null;
+      if (id === 'ocr-dialog') closeOcrDialog(); else $(id).hidden = true;
+      return;
+    }
     if (state.editingId != null && !(e.state && e.state.editing)) restoreDraft();
     switchView((e.state && e.state.view) || 'entry', false);
   });
@@ -1068,15 +1095,15 @@ async function init() {
     $('entry-msg').textContent = '';
     $('entry-desc').focus();
   });
-  $('entry-scan').addEventListener('click', () => { $('scan-menu').hidden = false; });
-  $('scan-menu-close').addEventListener('click', () => { $('scan-menu').hidden = true; });
-  $('scan-photo').addEventListener('click', () => { $('scan-menu').hidden = true; $('scan-file').click(); });
-  $('scan-camera').addEventListener('click', () => { $('scan-menu').hidden = true; $('scan-camera-file').click(); });
+  $('entry-scan').addEventListener('click', () => openOverlay('scan-menu'));
+  $('scan-menu-close').addEventListener('click', () => closeOverlay('scan-menu'));
+  $('scan-photo').addEventListener('click', () => { closeOverlay('scan-menu'); $('scan-file').click(); });
+  $('scan-camera').addEventListener('click', () => { closeOverlay('scan-menu'); $('scan-camera-file').click(); });
   $('entry-camera').addEventListener('click', () => { $('scan-camera-file').click(); });
   $('scan-paste-parse').addEventListener('click', () => {
     const text = $('scan-paste-text').value.trim();
     if (!text) { $('entry-msg').textContent = '貼咗文字先啦。'; return; }
-    $('scan-menu').hidden = true;
+    $('scan-menu').hidden = true; overlayPushed = null; // 結果窗會 push 自己嗰格
     showOcrResult(text, '');
   });
   for (const id of ['scan-file', 'scan-camera-file']) {
