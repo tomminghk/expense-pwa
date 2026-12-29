@@ -223,7 +223,7 @@ I18N_PATTERNS['zh-CN'].push([/^辨認緊張單… (\d+)%$/, '识别单据中… 
 I18N_PATTERNS['zh-TW'].push([/^辨認緊張單… (\d+)%$/, '辨識單據中… $1%'], [/^掃單失敗：(.+)$/, '掃描失敗：$1']);
 
 Object.assign(I18N.en, {
-  '收據／賬單信／卡月結單': 'Receipt / bill letter / card statement',
+  '收據／賬單信／卡月結單': 'Receipt / bill letter / card statement', '到目前為止（目標按日數比例）': 'Year to date (target pro-rated by day)', '到目前為止': 'year to date',
   '相簿（手機本地 OCR）': 'Photo (on-device OCR)', '相機影相（手機本地 OCR）': 'Camera (on-device OCR)', '相機': 'Camera',
   '或者用 Google Lens 認完文字，貼返入嚟解析：': 'Or paste text recognized by Google Lens:',
   '貼上 Lens／Drive 認到嘅文字': 'Paste text from Lens / Drive',

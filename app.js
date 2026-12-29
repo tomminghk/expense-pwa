@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v22';
+const APP_VERSION = 'v23';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -393,7 +393,7 @@ const state = {
   editingId: null,
   dayDate: todayStr(),
   month: todayStr().slice(0, 7),
-  year: todayStr().slice(0, 4),
+  year: todayStr().slice(0, 4), yearYtd: false,
   allLimit: 100,
   pendingMissing: [],
   view: 'entry',
@@ -738,12 +738,26 @@ function progressHtml(spent, target) {
 }
 function renderPeriod(type) {
   const period = type === 'year' ? state.year : state.month;
-  const mult = type === 'year' ? 12 : 1;
+  const today = todayStr();
+  const ytd = type === 'year' && state.yearYtd && period === today.slice(0, 4);
+  // 到目前為止：目標按今年已過日數比例，支出只計到今日
+  let mult = type === 'year' ? 12 : 1;
+  if (ytd) {
+    const y = Number(period);
+    const daysInYear = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+    const dayOfYear = Math.floor((new Date(today + 'T00:00:00') - new Date(y, 0, 1)) / 86400000) + 1;
+    mult = 12 * dayOfYear / daysInYear;
+  }
   if (type === 'year') $('year-input').value = state.year; else $('month-input').value = state.month;
-  const inPeriod = state.entries.filter(e => e.date.startsWith(period));
+  const inPeriod = state.entries.filter(e => e.date.startsWith(period) && (!ytd || e.date <= today));
   const total = inPeriod.reduce((s, e) => s + e.amountCents, 0);
+  if (type === 'year') {
+    const isCurrent = period === today.slice(0, 4);
+    $('year-ytd-wrap').hidden = !isCurrent;
+    $('year-ytd').checked = !!state.yearYtd;
+  }
   $(type + '-summary').innerHTML = `<div class="month-card">
-    <div class="muted">${esc(period)} 總支出</div>
+    <div class="muted">${esc(period)}${ytd ? ' 到目前為止' : ''} 總支出</div>
     <div class="big">${formatMoney(total)}</div>
     ${progressHtml(total, state.totalTargetCents ? state.totalTargetCents * mult : null)}
   </div>`;
@@ -1176,6 +1190,7 @@ async function init() {
   $('month-input').addEventListener('change', e => { if (e.target.value) { state.month = e.target.value; renderMonth(); } });
   $('year-prev').addEventListener('click', () => { state.year = String(Number(state.year) - 1); renderYear(); });
   $('year-next').addEventListener('click', () => { state.year = String(Number(state.year) + 1); renderYear(); });
+  $('year-ytd').addEventListener('change', e => { state.yearYtd = e.target.checked; renderYear(); });
   $('year-input').addEventListener('change', e => { const y = e.target.value.trim(); if (/^\d{4}$/.test(y)) { state.year = y; renderYear(); } });
 
   $('targets-save').addEventListener('click', saveTargets);
@@ -1287,7 +1302,19 @@ async function checkForUpdate() {
   if (!swRegistration) { msg.textContent = '呢個環境冇 service worker，重新載入頁面就會係最新版。'; return; }
   msg.textContent = '檢查緊…';
   try {
+    // 直接拎線上 sw.js 對版本，繞過 HTTP 快取同舊 SW，唔好俾舊快取呃到話最新
+    let liveVersion = null;
+    try {
+      const res = await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' });
+      const m = (await res.text()).match(/VERSION = '(v\d+)'/);
+      if (m) liveVersion = m[1];
+    } catch { /* 拎唔到就照舊流程 */ }
     await swRegistration.update();
+    if (liveVersion && liveVersion !== APP_VERSION && !swRegistration.waiting && !swRegistration.installing) {
+      msg.textContent = `有新版 ${liveVersion}，更新緊…`;
+      await forceRefresh(true);
+      return;
+    }
     if (swRegistration.waiting) {
       reloadOnControllerChange = true;
       swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -1301,8 +1328,8 @@ async function checkForUpdate() {
     msg.textContent = '檢查失敗（可能冇網絡）：' + err.message;
   }
 }
-async function forceRefresh() {
-  if (!confirm('清除 app 快取並重新載入？\n你嘅紀錄、category 同目標會保留，唔會刪。')) return;
+async function forceRefresh(skipConfirm) {
+  if (!skipConfirm && !confirm('清除 app 快取並重新載入？\n你嘅紀錄、category 同目標會保留，唔會刪。')) return;
   try {
     if ('caches' in window) {
       const keys = await caches.keys();

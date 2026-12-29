@@ -13,7 +13,7 @@
 setH();addEventListener('resize',setH);addEventListener('orientationchange',setH);
 if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
 </script>
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <header class="app-header">
@@ -131,6 +131,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
       <input autocomplete="off" id="year-input" type="number" inputmode="numeric" min="1900" max="2100" aria-label="年份" style="width:110px;text-align:center">
       <button id="year-next" type="button" aria-label="下一年">›</button>
     </div>
+    <label id="year-ytd-wrap" class="ytd-toggle"><input type="checkbox" id="year-ytd"> 到目前為止（目標按日數比例）</label>
     <div id="year-summary"></div>
     <div id="year-categories"></div>
   </section>
@@ -218,7 +219,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">v22</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v23</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -295,7 +296,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (ub) ub.addEventListener('click', forceRefresh);
 });
 </script>
-<script src="i18n.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="i18n.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
