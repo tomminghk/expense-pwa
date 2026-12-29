@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v27';
+const APP_VERSION = 'v28';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -579,18 +579,20 @@ async function getOcrWorker() {
   }
   return ocrWorkerPromise;
 }
-async function prepareReceiptImage(file) {
+async function prepareReceiptImage(file, cropFrom) {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    const srcY = cropFrom ? Math.round(bitmap.height * cropFrom) : 0;
+    const srcH = bitmap.height - srcY;
+    const scale = Math.min(1.6, 2200 / Math.max(bitmap.width, srcH));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
+    canvas.height = Math.round(srcH * scale);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     try { ctx.filter = 'grayscale(1) contrast(1.15)'; } catch { /* 舊瀏覽器冇 filter 就照原圖 */ }
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, srcY, bitmap.width, srcH, 0, 0, canvas.width, canvas.height);
     if (bitmap.close) bitmap.close();
     return await new Promise(resolve => canvas.toBlob(b => resolve(b || file), 'image/png'));
   } catch {
@@ -673,12 +675,19 @@ async function scanReceiptFile(file) {
     if (parseReceiptText(text).confidence !== 'high') {
       // 唔肯定就用另一種版面模式再認一次，兩輪文字合併解析
       msg.textContent = '辨認緊張單…（第二輪）';
-      try {
-        await worker.setParameters({ tessedit_pageseg_mode: '4' });
-        const second = await worker.recognize(image);
-        text += '\n' + (second.data.text || '');
-      } finally {
-        await worker.setParameters({ tessedit_pageseg_mode: '6' });
+      // 全圖版面分析有時會漏咗最尾幾行（總額通常喺嗰度），
+      // 再專門認下半張同換版面模式認一次，文字合併解析
+      const bottom = await prepareReceiptImage(file, 0.42);
+      const second = await worker.recognize(bottom);
+      text += '\n' + (second.data.text || '');
+      if (parseReceiptText(text).confidence !== 'high') {
+        try {
+          await worker.setParameters({ tessedit_pageseg_mode: '4' });
+          const third = await worker.recognize(bottom);
+          text += '\n' + (third.data.text || '');
+        } finally {
+          await worker.setParameters({ tessedit_pageseg_mode: '6' });
+        }
       }
     }
     showOcrResult(text, URL.createObjectURL(file));
