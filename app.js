@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v21';
+const APP_VERSION = 'v22';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -625,16 +625,15 @@ function renderOcrDialog() {
   $('ocr-preview').hidden = !p.previewUrl;
   if (p.previewUrl) $('ocr-preview').src = p.previewUrl;
   const dup = r.amountCents != null && state.entries.some(e =>
-    e.amountCents === p.selectedCents && e.date === p.date &&
-    (e.description || '').trim().toLowerCase() === p.description.trim().toLowerCase());
+    e.amountCents === p.selectedCents && e.date === p.date);
   $('ocr-summary').innerHTML = r.amountCents == null
     ? '<p class="ocr-warn">搵唔到總額。影清楚啲、對正張單再試，或者手動入。</p>'
     : `<div class="ocr-amount">${formatMoney(p.selectedCents)}</div>
-       <div class="muted">${esc(p.date)}・${esc(p.description || '（冇商戶名）')}・${esc(p.category || '')}</div>
+       <div class="muted">${esc(p.date)}</div>
        ${r.confidence !== 'high' ? '<p class="ocr-warn">呢個金額唔太肯定，請對一對張單先確認。</p>' : ''}
        ${r.docType === 'card' ? '<p class="ocr-warn">呢張係信用卡月結單：如果消費已經逐筆記咗，入埋卡數會重覆計。</p>' : ''}
        ${r.dueDate ? `<div class="muted">繳款限期 ${esc(r.dueDate)}</div>` : ''}
-       ${dup ? '<p class="ocr-warn">好似已經有一筆相同日期、金額同 description，可能重覆。</p>' : ''}`;
+       ${dup ? '<p class="ocr-warn">好似已經有一筆相同日期同金額，可能重覆。</p>' : ''}`;
   $('ocr-candidates').innerHTML = r.candidates.length > 1
     ? '<div class="muted">其他可能金額（篤嚟揀）：</div>' + r.candidates.map(c =>
       `<button type="button" class="chip${c.cents === p.selectedCents ? ' selected' : ''}" data-ocr-cents="${c.cents}">${formatMoney(c.cents)}</button>`).join('')
@@ -646,20 +645,12 @@ function renderOcrDialog() {
 
 function showOcrResult(text, previewUrl) {
   const result = parseReceiptText(text);
-  // 商戶名對返 history：對到就用返慣用 description 同 category
-  let description = result.merchant;
-  let category = guessReceiptCategory(result.text, state.categories);
-  if (description) {
-    const hit = descriptionStats().find(s =>
-      s.description.toLowerCase().includes(description.toLowerCase()) ||
-      description.toLowerCase().includes(s.description.toLowerCase()));
-    if (hit) { description = hit.description; category = hit.category; }
-  }
+  // 只認金額同日期；description 同 category 由用戶自己揀（認錯仲衰過唔認）
   ocrPending = {
     result,
     selectedCents: result.amountCents,
-    description,
-    category: category || state.selectedCategory,
+    description: '',
+    category: null,
     date: result.date || todayStr(),
     previewUrl: previewUrl || '',
   };
@@ -690,8 +681,7 @@ function applyOcrResult() {
   if (state.editingId != null) restoreDraft();
   resetEntryForm();
   $('entry-date').value = p.date;
-  $('entry-desc').value = p.description || '';
-  if (p.category && state.categories.includes(p.category)) state.selectedCategory = p.category;
+  $('entry-desc').value = '';
   state.expression = centsToAmount(p.selectedCents);
   renderChips(); renderAmount();
   closeOcrDialog();
@@ -1137,6 +1127,10 @@ async function init() {
   desc.addEventListener('focus', renderSuggestions);
   desc.addEventListener('input', renderSuggestions);
   desc.addEventListener('blur', () => setTimeout(hideSuggestions, 150));
+  // 鍵盤 tick（Enter）：收鍵盤返入帳畫面入銀碼，唔好當 Save
+  desc.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); hideSuggestions(); desc.blur(); }
+  });
   $('desc-suggestions').addEventListener('mousedown', e => {
     const li = e.target.closest('li[data-desc]');
     if (!li) return;
