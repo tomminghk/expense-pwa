@@ -5,6 +5,7 @@ CSV 匯出係備份。
 
 ## 功能
 - 快速入帳：日期、description（有 history 建議，連上次 category）、category、自訂數字鍵盤連計數機
+- 掃單 OCR（試版）：影收據／賬單信／信用卡月結單相，喺手機本地用 Tesseract.js 認總額、日期（賬單用繳款限期）、商戶／發卡機構；亦可貼上 Google Lens 認到嘅文字解析，填入草稿俾用戶確認先入帳；相片唔出裝置，第一次掃單要下載 OCR 檔案（約 8MB），之後離線用得
 - 預設 category：Education、Entertainment、Food、Give、Health、Others、Travel（可改）
 - 計數式保留（例如 30+45+60），退款用負數，唔記收入、冇定期支出
 - 按日睇支出；按月睇總支出同每個 category 對每月目標嘅進度，篤 category 睇嗰個月明細，再篤一筆 edit
@@ -38,5 +39,6 @@ App 設定頁會顯示目前版本，有「檢查更新」同「清除快取並�
 （只刪程式快取，保留紀錄），更新唔到嗰陣用，唔使刪 app。
 
 ## 檔案
-- `index.html`、`styles.css`、`app.js` — app 本體（冇用任何 framework／library，長遠唔怕依賴過期）
+- `index.html`、`styles.css`、`app.js`、`i18n.js` — app 本體（冇用 framework）
+- `ocr/` — Tesseract.js 7.0.0 + core 7.0.0 + 繁體中文／英文語言包（best_int），全部自帶，唔靠 CDN；license 喺 `ocr/LICENSE-*`
 - `manifest.webmanifest`、`sw.js`、`icons/` — 安裝同離線

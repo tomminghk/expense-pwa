@@ -13,7 +13,7 @@
 setH();addEventListener('resize',setH);addEventListener('orientationchange',setH);
 if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
 </script>
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 <header class="app-header">
@@ -58,6 +58,8 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
             <input autocomplete="off" id="entry-desc" name="expense-description" type="text" inputmode="text" enterkeyhint="done" autocapitalize="sentences" placeholder="Description（例如 Parking）" aria-label="Description">
             <ul id="desc-suggestions" class="suggestions" hidden></ul>
           </div>
+          <button id="entry-scan" type="button" class="scan-btn">掃單</button>
+          <input id="scan-file" type="file" accept="image/*" hidden>
         </div>
 
         <div id="category-chips" class="chips" role="group" aria-label="Category"></div>
@@ -214,7 +216,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="settings-msg" class="msg" role="status"></p>
 
     <h2>版本／更新</h2>
-    <p class="muted">目前版本：<strong id="app-version">v15</strong></p>
+    <p class="muted">目前版本：<strong id="app-version">v18</strong></p>
     <div class="btn-row">
       <button id="check-update" type="button" class="btn">檢查更新</button>
       <button id="force-refresh" type="button" class="btn">清除快取並重新載入</button>
@@ -228,6 +230,33 @@ if(window.visualViewport)visualViewport.addEventListener('resize',setH);})();
     <p id="storage-status" class="muted"></p>
   </section>
 </main>
+
+<div id="scan-menu" class="ocr-overlay" hidden>
+  <div class="ocr-card" role="dialog" aria-modal="true" aria-label="掃單">
+    <div class="ocr-head"><strong>掃單</strong><span class="muted">收據／賬單信／卡月結單</span></div>
+    <button id="scan-photo" type="button" class="btn primary">影相／揀相（手機本地 OCR）</button>
+    <div class="muted">或者用 Google Lens 認完文字，貼返入嚟解析：</div>
+    <textarea id="scan-paste-text" rows="6" placeholder="貼上 Lens／Drive 認到嘅文字"></textarea>
+    <div class="entry-actions">
+      <button id="scan-menu-close" type="button" class="btn ghost">取消</button>
+      <button id="scan-paste-parse" type="button" class="btn primary">解析貼上嘅文字</button>
+    </div>
+  </div>
+</div>
+
+<div id="ocr-dialog" class="ocr-overlay" hidden>
+  <div class="ocr-card" role="dialog" aria-modal="true" aria-label="掃單結果">
+    <div class="ocr-head"><strong>掃單結果</strong><span class="muted">相片只喺手機處理</span></div>
+    <img id="ocr-preview" class="ocr-preview" alt="">
+    <div id="ocr-summary"></div>
+    <div id="ocr-candidates" class="ocr-candidates"></div>
+    <details class="ocr-details"><summary>認到嘅文字</summary><pre id="ocr-raw"></pre></details>
+    <div class="entry-actions">
+      <button id="ocr-cancel" type="button" class="btn ghost">取消</button>
+      <button id="ocr-apply" type="button" class="btn primary">填入呢筆</button>
+    </div>
+  </div>
+</div>
 
 <script>
 /* 防新舊溝版：就算 app.js 俾舊快取綁住，更新提示同清除快取都照用到 */
@@ -261,7 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (ub) ub.addEventListener('click', forceRefresh);
 });
 </script>
-<script src="i18n.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="i18n.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

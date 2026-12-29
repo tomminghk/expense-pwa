@@ -3,7 +3,7 @@
    CSV 欄位（固定次序）：date,category,description,amount,calculation
    calculation 放最後、可空，舊數據冇數式都兼容。 */
 
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v18';
 if (typeof window !== 'undefined') window.__expenseAppVersion = APP_VERSION;
 const DEFAULT_CATEGORIES = ['Education', 'Entertainment', 'Food', 'Give', 'Health', 'Others', 'Travel'];
 
@@ -30,7 +30,7 @@ function formatMoney(cents) {
 }
 function amountToCents(str) {
   if (str == null) return null;
-  const s = String(str).trim().replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
+  const s = String(str).trim().replace(/^(HK\$|HKD|US\$|USD|¥|￥)/i, '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   return Math.round(parseFloat(s) * 100);
 }
@@ -166,8 +166,182 @@ function dedupeImport(existing, incoming) {
   return { fresh, duplicates };
 }
 
+/* ---------- 掃單 OCR 結果解析（純函數，可獨立測試） ---------- */
+// OCR 文字入面搵總額、日期、商戶。總額按關鍵字評分：
+// 「總計／應付／grand total」最高分，「小計／折扣／找續」扣分，
+// 避免認錯做小計、現金或者找續。回傳候選清單俾用戶確認，唔會自動入帳。
+function normalizeOcrText(text) {
+  return String(text || '')
+    .replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/\u3000/g, ' ')
+    .replace(/[：]/g, ':')
+    .replace(/(\d)\s*,\s*(\d{3}\b)/g, '$1,$2')
+    .replace(/(\d)\s*\.\s*(\d{2}\b)/g, '$1.$2');
+}
+const RECEIPT_STRONG_TOTAL = ['grand total', 'total amount', 'amount due', 'balance due', 'total payable', 'net total', 'nett total', '應付金額', '實付金額', '付款金額', '結帳金額', '消費總額', '總計', '合計', '總額', '合共', '應付', '實付', '應繳總額', '應繳金額', '應繳款項', '繳款總額', '本期結欠', '結欠總額', '本期應繳', 'total charges', 'statement balance', 'amount payable', 'total due', 'current balance due'];
+const RECEIPT_TOTAL_WORDS = ['total', '總數', '總金額'];
+const RECEIPT_PAYMENT_WORDS = ['visa', 'mastercard', 'octopus', '八達通', 'alipay', '支付寶', 'wechat pay', '微信支付', 'credit card', '信用卡', 'paid', '付款'];
+const RECEIPT_EXCLUDE_WORDS = ['subtotal', 'sub-total', 'sub total', '小計', '折扣', 'discount', '優惠', '節省', 'you saved', '找續', '找贖', 'change due', 'change', '現金', 'cash tendered', 'cash', '積分', 'points', '餘額', 'balance', '服務費', 'service charge', '小費', 'tips', '數量', 'qty', '單價', 'unit price', '電話', 'tel', '卡號', 'card no', '授權', 'auth code', '參考編號', 'ref no', '最低還款', '最低繳款', 'minimum payment', 'minimum amount due', '上期結欠', 'previous balance', '信用限額', 'credit limit', '可用信用', 'available credit', '逾期', 'overdue', '利息', 'interest charge', '年費', 'annual fee'];
+// 「最低還款／上期結欠／信用限額」呢類永遠唔係應繳總額，就算入面有
+// 「amount due」呢啲字（Minimum Amount Due）都要扣分，唔可以俾總額字眼蓋過。
+const RECEIPT_HARD_EXCLUDE_WORDS = ['最低還款', '最低繳款', '最低付款', 'minimum payment', 'minimum amount', 'minimum due', '上期結欠', 'previous balance', '信用限額', 'credit limit', '可用信用', 'available credit', '可用餘額'];
+function receiptLineScore(line, prevLine) {
+  const cur = line.toLowerCase();
+  const prev = (prevLine || '').toLowerCase();
+  const has = (words, s) => words.some(w => s.includes(w));
+  // 本行有關鍵字就以本行為準；本行齋係金額（表格排版：標籤一行、金額下一行）
+  // 先繼承上一行嘅標籤，避免「小計」上一行污染「總計」嗰行。
+  const curKeyword = has(RECEIPT_STRONG_TOTAL, cur) || has(RECEIPT_TOTAL_WORDS, cur) ||
+    has(RECEIPT_PAYMENT_WORDS, cur) || has(RECEIPT_EXCLUDE_WORDS, cur) || has(RECEIPT_HARD_EXCLUDE_WORDS, cur);
+  const label = curKeyword ? cur : prev;
+  let score = 0;
+  if (has(RECEIPT_HARD_EXCLUDE_WORDS, label)) return -120;
+  if (has(RECEIPT_STRONG_TOTAL, label)) score += 100;
+  else if (has(RECEIPT_TOTAL_WORDS, label)) score += 70;
+  else if (has(RECEIPT_PAYMENT_WORDS, label)) score += 35;
+  if (has(RECEIPT_EXCLUDE_WORDS, label) && !has(RECEIPT_STRONG_TOTAL, label)) score -= 120;
+  return score;
+}
+function parseReceiptDate(text) {
+  const s = normalizeOcrText(text);
+  const candidates = [];
+  const push = (y, m, d, score) => {
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 2015 || y > 2035 || m < 1 || m > 12 || d < 1 || d > 31) return;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return;
+    candidates.push({ date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, score });
+  };
+  for (const m of s.matchAll(/(\d{4})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})/g)) push(m[1], m[2], m[3], 10);
+  // 香港格式 DD/MM/YYYY
+  for (const m of s.matchAll(/\b(\d{1,2})\s*[-/]\s*(\d{1,2})\s*[-/]\s*(\d{4})\b/g)) push(m[3], m[2], m[1], 9);
+  const months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  for (const m of s.matchAll(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{4})\b/gi)) push(m[3], months[m[2].toLowerCase()], m[1], 8);
+  // 英文月結單常見格式：Dec 15, 2026 / Jan 9 2027
+  for (const m of s.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})\b/gi)) push(m[3], months[m[1].toLowerCase()], m[2], 8);
+  // 兩位年份 DD/MM/YY（賬單信偶爾咁印）
+  for (const m of s.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(\d{2})\b/g)) push(2000 + Number(m[3]), m[2], m[1], 7);
+  if (!candidates.length) return null;
+  const today = new Date(); today.setHours(23, 59, 59, 999);
+  candidates.sort((a, b) => {
+    const aFuture = new Date(a.date + 'T00:00:00') > today ? 1 : 0;
+    const bFuture = new Date(b.date + 'T00:00:00') > today ? 1 : 0;
+    return aFuture - bFuture || b.score - a.score || b.date.localeCompare(a.date);
+  });
+  return candidates[0].date;
+}
+function parseReceiptMerchant(lines) {
+  const joined = lines.join(' ').toLowerCase();
+  for (const [name, words] of RECEIPT_ISSUERS) {
+    if (words.some(w => joined.includes(w))) return name;
+  }
+  const skip = /receipt|invoice|收據|發票|歡迎|謝謝|thank|tel|電話|address|地址|date|日期|time|時間|cashier|收銀|店員|www\.|http|hotline|查詢|分店編號|store no/i;
+  for (const raw of lines.slice(0, 10)) {
+    const line = raw.replace(/[|*_~^=<>[\]{}()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (line.length < 3 || line.length > 42) continue;
+    if (skip.test(line)) continue;
+    if (/\d+\.\d{2}/.test(line)) continue;
+    const letters = (line.match(/[A-Za-z\u4e00-\u9fff]/g) || []).length;
+    const digits = (line.match(/\d/g) || []).length;
+    if (letters < 2 || digits > letters) continue;
+    return line;
+  }
+  return '';
+}
+
+const RECEIPT_ISSUERS = [
+  ['滙豐銀行', ['滙豐', 'hsbc']], ['恒生銀行', ['恒生', 'hang seng']], ['中國銀行', ['中國銀行', '中銀', 'bank of china']],
+  ['渣打銀行', ['渣打', 'standard chartered']], ['花旗銀行', ['花旗', 'citibank', 'citi']],
+  ['中電', ['中電', 'clp power', '中華電力']], ['港燈', ['港燈', 'hk electric']],
+  ['水務署', ['水務署', 'water supplies']], ['香港中華煤氣', ['中華煤氣', '煤氣公司', 'towngas']],
+  ['差餉物業估價署', ['差餉', '地租', 'rating and valuation']],
+  ['香港寬頻', ['香港寬頻', 'hkbn']], ['電訊盈科', ['電訊盈科', 'pccw', 'hkt']],
+];
+function detectReceiptDocType(text) {
+  const s = normalizeOcrText(text).toLowerCase();
+  if (/信用卡|credit card|月結單|statement balance|最低還款|minimum payment/.test(s)) return 'card';
+  if (/電費|水費|煤氣費|差餉|地租|管理費|繳款通知|demand note|utility|應繳款項|繳款限期/.test(s)) return 'bill';
+  if (/通知書|信函|letter|notice/.test(s)) return 'letter';
+  return 'receipt';
+}
+function parseReceiptDates(text) {
+  const lines = normalizeOcrText(text).split(/\r?\n/);
+  let dueDate = null, issueDate = null;
+  lines.forEach((line, i) => {
+    // 表格排版：標籤一行、日期下一行（OCR／Lens 好常見），本行冇日期就睇下一行
+    const d = parseReceiptDate(line) || (i + 1 < lines.length ? parseReceiptDate(lines[i + 1]) : null);
+    if (!d) return;
+    if (/繳款限期|繳費限期|到期日|還款日|due date|payment due|pay by/i.test(line)) dueDate = dueDate || d;
+    else if (/結單日期|發出日期|通知日期|statement date|issue date|date of issue/i.test(line)) issueDate = issueDate || d;
+  });
+  return { dueDate, issueDate, anyDate: parseReceiptDate(text) };
+}
+function parseReceiptText(text) {
+  const normalized = normalizeOcrText(text);
+  const lines = normalized.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const amountRe = /(?:HK\$|HKD|\$|¥|￥)?\s*-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:HK\$|HKD|\$|¥|￥)?\s*-?\d+\.\d{2}\b|(?:HK\$|HKD|\$)\s*-?\d+\b/gi;
+  const byCents = new Map();
+  lines.forEach((line, i) => {
+    // 日期、時間、電話行入面嘅數字唔係金額
+    if (/(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}:\d{2})/.test(line) && !RECEIPT_STRONG_TOTAL.some(w => line.toLowerCase().includes(w))) return;
+    const lineScore = receiptLineScore(line, i > 0 ? lines[i - 1] : '');
+    const addCandidate = (raw, bonus) => {
+      const cents = amountToCents(raw);
+      if (cents == null || cents <= 0 || cents > 100000000) return;
+      let score = lineScore + bonus;
+      score += Math.round((i / Math.max(1, lines.length)) * 10); // 總額通常喺張單下半部
+      const prev = byCents.get(cents);
+      if (!prev || score > prev.score) byCents.set(cents, { cents, score, line });
+    };
+    for (const m of line.matchAll(amountRe)) {
+      addCandidate(m[0], (/\.\d{2}/.test(m[0]) ? 5 : 0) + (/HK\$|HKD|\$/i.test(m[0]) ? 10 : 0));
+    }
+    // 茶餐廳／小店張單總額好多時係整數，冇 $ 又冇小數（「總計 50」「應付 1886元」）。
+    // 只喺總額標籤行（或上一行係總額標籤）先認裸整數，免得認咗數量、年份做金額。
+    if (lineScore >= 70) {
+      for (const m of line.matchAll(/(?<![\d.,/-])(\d{1,6})(?![\d.,/-])/g)) {
+        const n = Number(m[1]);
+        if (n >= 2015 && n <= 2035) continue; // 多數係年份
+        if (/^\s*(年|月|日|件|個|人|號)/.test(line.slice(m.index + m[0].length))) continue;
+        addCandidate(m[1], 0);
+      }
+    }
+  });
+  const candidates = [...byCents.values()].sort((a, b) => b.score - a.score || b.cents - a.cents).slice(0, 6);
+  const best = candidates[0] || null;
+  const docType = detectReceiptDocType(normalized);
+  const dates = parseReceiptDates(normalized);
+  return {
+    amountCents: best ? best.cents : null,
+    confidence: !best ? 'none' : best.score >= 90 ? 'high' : best.score >= 40 ? 'medium' : 'low',
+    candidates,
+    docType,
+    dueDate: dates.dueDate,
+    issueDate: dates.issueDate,
+    // 賬單／卡數用繳款限期做入帳日期（預算月份跟到期日），收據用交易日期
+    date: (docType !== 'receipt' && dates.dueDate) ? dates.dueDate : (dates.issueDate || dates.anyDate),
+    merchant: parseReceiptMerchant(lines),
+    text: normalized,
+  };
+}
+const RECEIPT_CATEGORY_KEYWORDS = [
+  ['Food', ['餐廳', '茶餐廳', '咖啡', 'cafe', 'coffee', 'restaurant', '麥當勞', 'mcdonald', '超市', 'supermarket', '便利店', '7-eleven', 'circle k', '惠康', '百佳', 'fusion', '麵包', 'bakery', '酒樓', 'food']],
+  ['Travel', ['停車場', 'parking', '的士', 'taxi', '港鐵', 'mtr', '巴士', 'bus', '油站', 'sinopec', 'petrochina', 'shell', '隧道', 'toll', '渡輪', 'ferry']],
+  ['Health', ['藥房', 'pharmacy', '診所', 'clinic', '醫院', 'hospital', '牙科', 'dental', '萬寧', 'mannings', '屈臣氏', 'watsons']],
+  ['Entertainment', ['電影', 'cinema', '玩具', 'toys', '遊戲', 'game', '書店', 'bookstore']],
+  ['Education', ['學校', 'school', '補習', '課程', 'course', '文具', 'stationery']],
+  ['Others', ['中電', '港燈', '水務署', '煤氣', '差餉', '地租', '管理費', '寬頻', '電訊', '電費', '水費']],
+];
+function guessReceiptCategory(text, categories) {
+  const s = normalizeOcrText(text).toLowerCase();
+  for (const [cat, words] of RECEIPT_CATEGORY_KEYWORDS) {
+    if (categories.includes(cat) && words.some(w => s.includes(w))) return cat;
+  }
+  return null;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { evalExpressionCents, centsToAmount, amountToCents, normalizeDate, normalizeDateUS, entriesToCsv, parseCsv, csvToEntries, dedupeImport, DEFAULT_CATEGORIES };
+  module.exports = { evalExpressionCents, centsToAmount, amountToCents, normalizeDate, normalizeDateUS, entriesToCsv, parseCsv, csvToEntries, dedupeImport, parseReceiptText, guessReceiptCategory, DEFAULT_CATEGORIES };
 }
 
 /* ---------- IndexedDB ---------- */
@@ -364,6 +538,144 @@ async function saveEntry(ev) {
   resetEntryForm();
   state.selectedCategory = keepCategory;
   renderChips();
+}
+
+/* ---------- 掃單 OCR（Tesseract.js，喺手機本地行，相片唔出裝置） ---------- */
+let ocrWorkerPromise = null;
+let ocrPending = null; // { result, selectedCents, description, category, date, previewUrl }
+function loadOcrScript() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'ocr/tesseract.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('載入唔到 OCR 程式，第一次掃單需要網絡下載。'));
+    document.head.appendChild(s);
+  });
+}
+async function getOcrWorker() {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      await loadOcrScript();
+      const worker = await window.Tesseract.createWorker(['chi_tra', 'eng'], 1, {
+        workerPath: 'ocr/worker.min.js',
+        corePath: 'ocr',
+        langPath: 'ocr/lang',
+        cacheMethod: 'none',
+        logger: m => {
+          const msg = $('entry-msg');
+          if (!msg) return;
+          if (m.status === 'recognizing text') msg.textContent = `辨認緊張單… ${Math.round((m.progress || 0) * 100)}%`;
+          else if (m.status && m.status.includes('loading')) msg.textContent = '載入緊 OCR（第一次會耐啲）…';
+        },
+      });
+      await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+      return worker;
+    })().catch(err => { ocrWorkerPromise = null; throw err; });
+  }
+  return ocrWorkerPromise;
+}
+async function prepareReceiptImage(file) {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    try { ctx.filter = 'grayscale(1) contrast(1.15)'; } catch { /* 舊瀏覽器冇 filter 就照原圖 */ }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (bitmap.close) bitmap.close();
+    return await new Promise(resolve => canvas.toBlob(b => resolve(b || file), 'image/png'));
+  } catch {
+    return file;
+  }
+}
+function closeOcrDialog() {
+  $('ocr-dialog').hidden = true;
+  if (ocrPending && ocrPending.previewUrl) URL.revokeObjectURL(ocrPending.previewUrl);
+  ocrPending = null;
+}
+function renderOcrDialog() {
+  const p = ocrPending;
+  if (!p) return;
+  const r = p.result;
+  $('ocr-preview').hidden = !p.previewUrl;
+  if (p.previewUrl) $('ocr-preview').src = p.previewUrl;
+  const dup = r.amountCents != null && state.entries.some(e =>
+    e.amountCents === p.selectedCents && e.date === p.date &&
+    (e.description || '').trim().toLowerCase() === p.description.trim().toLowerCase());
+  $('ocr-summary').innerHTML = r.amountCents == null
+    ? '<p class="ocr-warn">搵唔到總額。影清楚啲、對正張單再試，或者手動入。</p>'
+    : `<div class="ocr-amount">${formatMoney(p.selectedCents)}</div>
+       <div class="muted">${esc(p.date)}・${esc(p.description || '（冇商戶名）')}・${esc(p.category || '')}</div>
+       ${r.confidence !== 'high' ? '<p class="ocr-warn">呢個金額唔太肯定，請對一對張單先確認。</p>' : ''}
+       ${r.docType === 'card' ? '<p class="ocr-warn">呢張係信用卡月結單：如果消費已經逐筆記咗，入埋卡數會重覆計。</p>' : ''}
+       ${r.dueDate ? `<div class="muted">繳款限期 ${esc(r.dueDate)}</div>` : ''}
+       ${dup ? '<p class="ocr-warn">好似已經有一筆相同日期、金額同 description，可能重覆。</p>' : ''}`;
+  $('ocr-candidates').innerHTML = r.candidates.length > 1
+    ? '<div class="muted">其他可能金額（篤嚟揀）：</div>' + r.candidates.map(c =>
+      `<button type="button" class="chip${c.cents === p.selectedCents ? ' selected' : ''}" data-ocr-cents="${c.cents}">${formatMoney(c.cents)}</button>`).join('')
+    : '';
+  $('ocr-raw').textContent = r.text || '（認唔到文字）';
+  $('ocr-apply').disabled = r.amountCents == null;
+  $('ocr-dialog').hidden = false;
+}
+
+function showOcrResult(text, previewUrl) {
+  const result = parseReceiptText(text);
+  // 商戶名對返 history：對到就用返慣用 description 同 category
+  let description = result.merchant;
+  let category = guessReceiptCategory(result.text, state.categories);
+  if (description) {
+    const hit = descriptionStats().find(s =>
+      s.description.toLowerCase().includes(description.toLowerCase()) ||
+      description.toLowerCase().includes(s.description.toLowerCase()));
+    if (hit) { description = hit.description; category = hit.category; }
+  }
+  ocrPending = {
+    result,
+    selectedCents: result.amountCents,
+    description,
+    category: category || state.selectedCategory,
+    date: result.date || todayStr(),
+    previewUrl: previewUrl || '',
+  };
+  renderOcrDialog();
+}
+async function scanReceiptFile(file) {
+  const btn = $('entry-scan');
+  const msg = $('entry-msg');
+  btn.disabled = true;
+  const originalText = btn.textContent;
+  btn.textContent = '辨認中…';
+  msg.textContent = '載入緊 OCR（第一次會耐啲）…';
+  try {
+    const [worker, image] = await Promise.all([getOcrWorker(), prepareReceiptImage(file)]);
+    const { data } = await worker.recognize(image);
+    showOcrResult(data.text || '', URL.createObjectURL(file));
+    msg.textContent = '';
+  } catch (err) {
+    msg.textContent = '掃單失敗：' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+function applyOcrResult() {
+  const p = ocrPending;
+  if (!p || p.selectedCents == null) return;
+  if (state.editingId != null) restoreDraft();
+  resetEntryForm();
+  $('entry-date').value = p.date;
+  $('entry-desc').value = p.description || '';
+  if (p.category && state.categories.includes(p.category)) state.selectedCategory = p.category;
+  state.expression = centsToAmount(p.selectedCents);
+  renderChips(); renderAmount();
+  closeOcrDialog();
+  $('entry-msg').textContent = '掃單結果已填入，請核對後 Save。';
 }
 
 /* ---------- 紀錄清單／按日／按月 ---------- */
@@ -755,6 +1067,28 @@ async function init() {
     resetEntryForm();
     $('entry-msg').textContent = '';
     $('entry-desc').focus();
+  });
+  $('entry-scan').addEventListener('click', () => { $('scan-menu').hidden = false; });
+  $('scan-menu-close').addEventListener('click', () => { $('scan-menu').hidden = true; });
+  $('scan-photo').addEventListener('click', () => { $('scan-menu').hidden = true; $('scan-file').click(); });
+  $('scan-paste-parse').addEventListener('click', () => {
+    const text = $('scan-paste-text').value.trim();
+    if (!text) { $('entry-msg').textContent = '貼咗文字先啦。'; return; }
+    $('scan-menu').hidden = true;
+    showOcrResult(text, '');
+  });
+  $('scan-file').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) await scanReceiptFile(file);
+  });
+  $('ocr-cancel').addEventListener('click', closeOcrDialog);
+  $('ocr-apply').addEventListener('click', applyOcrResult);
+  $('ocr-candidates').addEventListener('click', e => {
+    const btn = e.target.closest('[data-ocr-cents]');
+    if (!btn || !ocrPending) return;
+    ocrPending.selectedCents = Number(btn.dataset.ocrCents);
+    renderOcrDialog();
   });
   $('entry-delete').addEventListener('click', async () => {
     if (state.editingId == null) return;

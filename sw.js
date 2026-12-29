@@ -2,14 +2,15 @@
 /* 離線快取 app 本體。改版時將 VERSION 加一（app.js 嘅 APP_VERSION 同步），舊快取會自動清走。
    用戶資料喺 IndexedDB，唔受快取更新影響。
    策略：程式檔案 network-first（有網就拎最新，冇網先用快取），避免舊版綁住唔更新。 */
-const VERSION = 'v15';
+const VERSION = 'v18';
 const CACHE = 'expense-pwa-' + VERSION;
+const OCR_CACHE = 'expense-ocr-v1'; // OCR 檔案大，獨立快取，app 更新唔使重新下載
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=15',
-  './i18n.js?v=15',
-  './app.js?v=15',
+  './styles.css?v=17',
+  './i18n.js?v=17',
+  './app.js?v=17',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -22,7 +23,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== OCR_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -33,6 +34,16 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/ocr/')) {
+    // OCR 程式同語言包：第一次掃單先下載，之後 cache-first 離線用
+    e.respondWith(
+      caches.open(OCR_CACHE).then(cache => cache.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+        if (res.ok) cache.put(e.request, res.clone());
+        return res;
+      })))
+    );
+    return;
+  }
   const isCode = e.request.mode === 'navigate' ||
     /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
   if (isCode) {

@@ -107,6 +107,38 @@ const I18N = {
     '未有任何紀錄。': '尚無任何紀錄。',
   },
 };
+
+Object.assign(I18N.en, {
+  '掃單': 'Scan', '辨認中…': 'Reading…', '掃單結果': 'Receipt scan', '相片只喺手機處理': 'Photo stays on this phone',
+  '填入呢筆': 'Use this', '認到嘅文字': 'Recognized text', '其他可能金額（篤嚟揀）：': 'Other possible amounts (tap to choose):',
+  '搵唔到總額。影清楚啲、對正張單再試，或者手動入。': 'No total found. Take a clearer, straight-on photo, or enter it manually.',
+  '呢個金額唔太肯定，請對一對張單先確認。': 'This amount is uncertain. Please check it against the receipt.',
+  '好似已經有一筆相同日期、金額同 description，可能重覆。': 'A record with the same date, amount and description already exists. This may be a duplicate.',
+  '（冇商戶名）': '(no merchant)', '（認唔到文字）': '(no text recognized)',
+  '載入緊 OCR（第一次會耐啲）…': 'Loading OCR (first time takes longer)…',
+  '掃單結果已填入，請核對後 Save。': 'Scan result filled in. Please check, then Save.',
+});
+Object.assign(I18N['zh-CN'], {
+  '掃單': '扫单', '辨認中…': '识别中…', '掃單結果': '扫单结果', '相片只喺手機處理': '照片只在手机处理',
+  '填入呢筆': '填入这笔', '認到嘅文字': '识别到的文字', '其他可能金額（篤嚟揀）：': '其他可能金额（点选）：',
+  '搵唔到總額。影清楚啲、對正張單再試，或者手動入。': '找不到总额。拍清楚一点、对正单据再试，或手动输入。',
+  '呢個金額唔太肯定，請對一對張單先確認。': '这个金额不太确定，请核对单据后确认。',
+  '好似已經有一筆相同日期、金額同 description，可能重覆。': '好像已有一笔相同日期、金额和 description，可能重复。',
+  '（冇商戶名）': '（无商户名）', '（認唔到文字）': '（识别不到文字）',
+  '載入緊 OCR（第一次會耐啲）…': '加载 OCR 中（第一次会久一点）…',
+  '掃單結果已填入，請核對後 Save。': '扫单结果已填入，请核对后 Save。',
+});
+Object.assign(I18N['zh-TW'], {
+  '掃單結果': '掃描結果', '相片只喺手機處理': '照片只在手機處理',
+  '填入呢筆': '填入這筆', '認到嘅文字': '辨識到的文字', '其他可能金額（篤嚟揀）：': '其他可能金額（點選）：',
+  '搵唔到總額。影清楚啲、對正張單再試，或者手動入。': '找不到總額。拍清楚一點、對正單據再試，或手動輸入。',
+  '呢個金額唔太肯定，請對一對張單先確認。': '這個金額不太確定，請核對單據後確認。',
+  '好似已經有一筆相同日期、金額同 description，可能重覆。': '好像已有一筆相同日期、金額和 description，可能重複。',
+  '（冇商戶名）': '（無商戶名）', '（認唔到文字）': '（辨識不到文字）',
+  '載入緊 OCR（第一次會耐啲）…': '載入 OCR 中（第一次會久一點）…',
+  '掃單結果已填入，請核對後 Save。': '掃描結果已填入，請核對後 Save。',
+});
+
 const I18N_PATTERNS = {
   en: [
     [/^剩 (.+)$/, 'Left $1'],
@@ -185,6 +217,38 @@ const I18N_PATTERNS = {
     [/^(.+)；總目標 (.+)$/, '$1；總目標 $2'],
   ],
 };
+
+I18N_PATTERNS.en.push([/^辨認緊張單… (\d+)%$/, 'Reading receipt… $1%'], [/^掃單失敗：(.+)$/, 'Scan failed: $1']);
+I18N_PATTERNS['zh-CN'].push([/^辨認緊張單… (\d+)%$/, '识别单据中… $1%'], [/^掃單失敗：(.+)$/, '扫单失败：$1']);
+I18N_PATTERNS['zh-TW'].push([/^辨認緊張單… (\d+)%$/, '辨識單據中… $1%'], [/^掃單失敗：(.+)$/, '掃描失敗：$1']);
+
+Object.assign(I18N.en, {
+  '收據／賬單信／卡月結單': 'Receipt / bill letter / card statement',
+  '影相／揀相（手機本地 OCR）': 'Photo (on-device OCR)',
+  '或者用 Google Lens 認完文字，貼返入嚟解析：': 'Or paste text recognized by Google Lens:',
+  '貼上 Lens／Drive 認到嘅文字': 'Paste text from Lens / Drive',
+  '解析貼上嘅文字': 'Parse pasted text', '貼咗文字先啦。': 'Paste some text first.',
+  '呢張係信用卡月結單：如果消費已經逐筆記咗，入埋卡數會重覆計。': 'This is a credit card statement: if purchases are already recorded individually, adding the card payment double-counts.',
+});
+Object.assign(I18N['zh-CN'], {
+  '收據／賬單信／卡月結單': '收据／账单信／卡月结单',
+  '影相／揀相（手機本地 OCR）': '拍照／选相（手机本地 OCR）',
+  '或者用 Google Lens 認完文字，貼返入嚟解析：': '或用 Google Lens 识别完文字，贴回来解析：',
+  '貼上 Lens／Drive 認到嘅文字': '贴上 Lens／Drive 识别到的文字',
+  '解析貼上嘅文字': '解析贴上的文字', '貼咗文字先啦。': '先贴上文字。',
+  '呢張係信用卡月結單：如果消費已經逐筆記咗，入埋卡數會重覆計。': '这是信用卡月结单：如果消费已逐笔记录，再记卡数会重复计算。',
+});
+Object.assign(I18N['zh-TW'], {
+  '收據／賬單信／卡月結單': '收據／帳單信／卡月結單',
+  '影相／揀相（手機本地 OCR）': '拍照／選相（手機本地 OCR）',
+  '或者用 Google Lens 認完文字，貼返入嚟解析：': '或用 Google Lens 辨識完文字，貼回來解析：',
+  '貼上 Lens／Drive 認到嘅文字': '貼上 Lens／Drive 辨識到的文字',
+  '解析貼上嘅文字': '解析貼上的文字', '貼咗文字先啦。': '請先貼上文字。',
+  '呢張係信用卡月結單：如果消費已經逐筆記咗，入埋卡數會重覆計。': '這是信用卡月結單：如果消費已逐筆記錄，再記卡數會重複計算。',
+});
+I18N_PATTERNS.en.push([/^繳款限期 (.+)$/, 'Payment due $1']);
+I18N_PATTERNS['zh-CN'].push([/^繳款限期 (.+)$/, '缴款限期 $1']);
+
 let currentLang = 'zh-HK';
 function translateText(s) {
   if (currentLang === 'zh-HK') return s;
